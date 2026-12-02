@@ -200,6 +200,10 @@ pub enum Event {
         question: String,
         attempt: Option<u32>,
         sessions: Vec<String>,
+        /// The loop could not tell the owner: its `unannounced` field
+        /// is the text "true", as Ostinato's docs/record-format.md
+        /// (`parked`) writes it. Any other value, or none, was announced.
+        unannounced: bool,
     },
     AttemptEnded {
         item: String,
@@ -405,6 +409,7 @@ struct ParkedLine {
     attempt: Option<u32>,
     #[serde(default, deserialize_with = "lenient_sessions")]
     sessions: Vec<String>,
+    unannounced: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -571,6 +576,7 @@ fn event_of(name: &str, map: &Value) -> Result<Event, Broken> {
                 question: l.question,
                 attempt: l.attempt,
                 sessions: l.sessions,
+                unannounced: l.unannounced.as_ref().and_then(Value::as_str) == Some("true"),
             })
         }
         "attempt_ended" => {
@@ -828,6 +834,26 @@ mod tests {
                 panic!("not a park: {bad}");
             };
             assert_eq!(sessions, &kept, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_park_is_unannounced_only_when_its_field_says_true() {
+        for (extra, want) in [
+            ("", false),
+            (r#","unannounced":"true""#, true),
+            (r#","unannounced":"false""#, false),
+            (r#","unannounced":true"#, false),
+        ] {
+            let park = format!(
+                r#"{{"v":1,"at":"2026-11-13T14:24:00Z","run":"r-1","event":"parked","item":"app-one#1","reason":"needs_decision","question":"Which?","attempt":1{extra}}}"#
+            );
+            let r = read(&lines(&[STARTED, PICKED, &park]));
+            assert_eq!(r.error, None, "{extra}");
+            let Event::Parked { unannounced, .. } = &r.lines[2].event else {
+                panic!("not a park: {extra}");
+            };
+            assert_eq!(*unannounced, want, "{extra}");
         }
     }
 

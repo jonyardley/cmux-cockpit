@@ -9,6 +9,7 @@ use crate::lane_entries::{LaneEntry, drop_hint, merge_ink, shows_left_off};
 use crate::lanes::{self, Density, LaneKey};
 use crate::model::card_density;
 use crate::ostinato::card::{RunCard, run_card};
+use crate::ostinato::wait::OSTINATO_KEY;
 use crate::persist::ViewMode;
 use crate::placement::is_foreign_anchor;
 use crate::pr_colors::{draft_of, pr_ink, pr_text_color};
@@ -265,17 +266,38 @@ pub(super) fn build(session: &mut Session, data: &Data, view: &ViewModel) -> Pan
             (Vec::new(), Some(add), Some(filter_menu(session, &order)))
         }
     };
+    let lanes = lanes(session, data, view);
+    let (loops, loops_after) = match shown {
+        PanelView::All => (
+            session
+                .ostinato
+                .loops(now_epoch(data), &park_dismissals(session)),
+            lanes.first().map(|l| l.key.clone()),
+        ),
+        PanelView::Projects => (Vec::new(), None),
+    };
     Panel {
         view: shown,
         next: next_line(data, view),
         needs: needs(session, data, view),
-        lanes: lanes(session, data, view),
+        loops,
+        loops_after,
+        lanes,
         projects,
         menu: session.menu_view(data),
         add,
         filter,
         lane_picks: lane_picks(session),
     }
+}
+
+/// Every park dismissal key saved on any workspace (ostinato/wait.rs).
+fn park_dismissals(session: &Session) -> Vec<f64> {
+    session
+        .dismissed
+        .values()
+        .filter_map(|d| d.get(OSTINATO_KEY).copied())
+        .collect()
 }
 
 /// The add button's menu: every project in the Projects view's order,
