@@ -42,8 +42,8 @@ pub struct LoopIssue {
     /// "Built", "Asking", "Draft", "Stalled", "No end written".
     pub stage: String,
     pub attempt: u32,
-    /// Blue while it works, clay while it asks, green once drafted, else
-    /// meta text.
+    /// Blue while it works, clay while it asks or is parked, green once
+    /// drafted, faint with no end written, else meta text.
     pub ink: Token,
     /// Where a tap goes: its issue.
     pub url: Option<String>,
@@ -81,7 +81,8 @@ pub struct LoopRow {
     /// "1 parked, asking, 3 of 5 issues".
     pub status: String,
     pub status_ink: Token,
-    /// The run's card, as a workspace's would draw it.
+    /// The run's card, as a workspace's would draw it, less any park
+    /// dismissed in Needs you, so its words agree with the row's.
     pub card: RunCard,
     /// One per issue, in the order they were picked.
     pub issues: Vec<LoopIssue>,
@@ -113,6 +114,14 @@ fn issue_stage(run: &RunState, a: &Attempt) -> (String, Token) {
         return ("Asking".to_string(), Token::ClayText);
     }
     let Some(end) = &a.ended else {
+        // Parked with no end line yet, the park dismissed: still parked.
+        if run
+            .parks
+            .iter()
+            .any(|p| p.item == a.item && p.at >= a.started)
+        {
+            return ("Parked".to_string(), Token::ClayText);
+        }
         if run.phase != Phase::Running {
             return ("No end written".to_string(), Token::Faint);
         }
@@ -455,6 +464,20 @@ mod tests {
         let other = [at("2026-12-02T09:30:00Z")];
         let rows = dismissed_loops(&rec, "2026-12-03T09:00:00Z", &other);
         assert_eq!(keys(&rows), [("x/b", LoopKind::Asking)]);
+    }
+
+    #[test]
+    fn a_dismissed_park_with_no_end_line_still_reads_parked() {
+        let whole = parked("x/b");
+        let open: Vec<&str> = whole.lines().take(5).collect();
+        let rows = dismissed_loops(
+            &[("x/b", open.join("\n"))],
+            "2026-12-02T09:10:00Z",
+            &[at("2026-12-02T09:00:00Z")],
+        );
+        assert_eq!(rows[0].kind, LoopKind::Running);
+        let last = rows[0].issues.last().map(|i| (i.stage.as_str(), i.ink));
+        assert_eq!(last, Some(("Parked", Token::ClayText)));
     }
 
     #[test]

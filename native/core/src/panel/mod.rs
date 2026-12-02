@@ -654,7 +654,8 @@ pub struct Panel {
     /// and with no loop, and empty draws no section.
     pub loops: Vec<LoopRow>,
     /// The lane the All view draws the Loops section after: the first
-    /// lane's key. None in Projects, which draws no section.
+    /// lane's key. None with no lane, when the section goes at the top;
+    /// Projects has no loops, so draws no section.
     pub loops_after: Option<LaneKey>,
     /// Every lane's key and name as configured, in display order with
     /// Unsorted last: the pane's lane picker. The sidebar picks from its
