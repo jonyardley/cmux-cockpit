@@ -45,7 +45,7 @@ otherwise. Line numbers are as of `12d4303`.
 6. **Every size comes from a named constant.** Type sizes, spacing and radii
    live in `Metrics` (`Views/Theme.swift:31`) or a view's own look enum
    (`CardLook`, `ChipLook`, `ProjectMetrics`, `EditorLook`, `MessageLook`,
-   `DragLook`, `LoopLook`).
+   `DragLook`).
 
 ## Colour
 
@@ -1024,50 +1024,6 @@ in the file (`native/core/src/ostinato/bound.rs`). The `ostinato` golden
 scene draws all three states; `native/mac/dev-fixture.sh ostinato` shows
 it in the sidebar with the record times moved to today.
 
-### Loops section
-
-Every Ostinato loop across projects (issue #453), in the All view only:
-each one running, each with a park still waiting on Jon, and each that
-ended in the last 12 hours, asking first. The core builds the rows and
-says which lane the section follows, the first lane
-(`native/core/src/ostinato/loops.rs`, `Panel.loops_after`); with none
-named, or one the panel does not draw, it goes at the top
-(`Model/LoopText.swift`). It draws inside the lane it follows, under
-that lane's rows, so the lanes' drop areas still meet: a card let go
-over it lands at the end of that lane. The project filter leaves it
-whole, as a loop is a record's repo, not one of the table's projects.
-Where: `Views/LoopsView.swift`, placed by `Views/LaneView.swift`.
-
-- **Heading:** set as a [lane header](#lane-header), with empty chevron
-  and marker slots so "LOOPS" lines up with the lane names, and a
-  [count pill](#count-pill) of the loops. It folds nothing. The pill
-  takes the core's count tint rule: `clayCount` and `clayText` while a
-  loop asks, `blueCount` and `blueText` while one runs, else grey.
-- **Card:** `Own.card` face, `cardEdge` hairline, `Radius.card` 12,
-  padding 10, lines 5 apart (`LoopLook`), `cardGap` 6 between cards. The
-  project at `Font.control` 12 semibold in `text`, how long the run has
-  gone at the right at 11 in `metaText`; then the core's status line
-  ("1 parked, asking, 3 of 3 issues") at 11 medium in its `status_ink`.
-- **Issue rows:** a 6 dot in the issue's ink, "#41" in `text`, and the
-  stage at the right in the issue's ink ("Draft", "Asking", "Built,
-  attempt 2"), at 11, rows 3 apart. A click opens the issue when the
-  record gives one.
-- **Gauges:** the attempt's time (while one runs) and the day's spend,
-  drawn by the [Ostinato run](#ostinato-run)'s gauge grid.
-- **Park:** for each waiting park, "app-two#39 needs a decision, waiting
-  13m" at 11 in `clayText`; "Owner not told on the issue" with a warning
-  triangle at 11 semibold in `clayText` when the loop could not post on
-  the issue; the whole question at 11 in `secondary` on the card's
-  `question_face`, radius 6, padded 7 by 5; and the core's answer line
-  ("osti answer --issue 39") in monospaced `text` on `chipFace` with a
-  Copy button on the [quiet chip](#quiet-chip) frame, which reads
-  "Copied" for two seconds once the pasteboard takes it. An item with no
-  plain issue number has no line and no button. The copy goes straight
-  to the pasteboard, not through the core, which has no event for it.
-- **Broken line:** the run card's notice ("Ostinato record unreadable at
-  line 14") at 11 in its ink. The rest of the embedded run card is not
-  drawn: the status, issue rows and gauges already say what it says.
-
 ### Card chrome
 
 Every card's face, edge, dimming and hover (`Views/CardView.swift:463-492`).
@@ -1305,9 +1261,6 @@ dot's halo, "Drop here" and the merge line's ink all draw the panel
 model's value. The one core colour the sidebar leaves undrawn on purpose
 is `Needs.ink`, the fill's text ink, which the pane draws its Needs line
 in; the sidebar sets the count's number in `Own.onFill` on the fill.
-The Loops heading's count pill is the one colour the sidebar picks
-itself, as the core sends none for it; `LoopText.pill` follows the
-core's `count_tint` rule.
 
 ## Wording
 
@@ -1333,8 +1286,7 @@ core's `count_tint` rule.
    heading, "(no folder)" and "No project (home folder)"; the core
    carries only which projects it lists), the filter's ("Filter by
    project", "Everything", "No project", "only", "Show every project"
-   and a lane count's "of"), the Loops section's ("Loops", "Copy",
-   "Copied", "Owner not told on the issue", "attempt", "waiting"), and one Cancel for both the
+   and a lane count's "of"), and one Cancel for both the
    editor and Message agent. Where one mirrors a core constant the views
    test checks it against the core. `ProjectText.newProjectLabel` is worked
    out from `Words.newProject`. "Drop here" is the core's, carried on each

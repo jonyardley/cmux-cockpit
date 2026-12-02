@@ -141,8 +141,6 @@ pub struct Park {
     pub reason: String,
     pub question: String,
     pub at: f64,
-    /// The loop could not tell the owner (line.rs `Event::Parked`).
-    pub unannounced: bool,
 }
 
 /// Whether the run still runs.
@@ -249,7 +247,6 @@ pub fn waiting_parks(lines: &[Line]) -> Vec<Park> {
                 reason,
                 question,
                 attempt,
-                unannounced,
                 ..
             } => out.push(Park {
                 item: item.clone(),
@@ -257,7 +254,6 @@ pub fn waiting_parks(lines: &[Line]) -> Vec<Park> {
                 reason: reason.clone(),
                 question: question.clone(),
                 at: l.at,
-                unannounced: *unannounced,
             }),
             Event::Picked { item, .. } => out.retain(|p| &p.item != item),
             _ => {}
@@ -364,7 +360,6 @@ impl Walk {
                 reason,
                 question,
                 attempt,
-                unannounced,
                 ..
             } => self.parks.push(Park {
                 item: item.clone(),
@@ -372,7 +367,6 @@ impl Walk {
                 reason: reason.clone(),
                 question: question.clone(),
                 at: l.at,
-                unannounced: *unannounced,
             }),
             Event::AttemptEnded {
                 item,

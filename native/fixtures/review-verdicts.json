@@ -1507,7 +1507,5 @@
     ],
     "no_project": "other",
     "no_project_chosen": false
-  },
-  "loops": [],
-  "loops_after": "main"
+  }
 }

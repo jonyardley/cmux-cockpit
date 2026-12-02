@@ -29,7 +29,7 @@ renamed or dropped here is a breaking change there.
 | `needs-and-next` | Five sessions waiting (the strip's cap of four plus "+N more"), saved asks and moves, a Ready card, and the Next queue. No lane groups, so every card is Unsorted. |
 | `projects` | The Projects view: cards under two projects and Other, a waiting session's placeholder, a quiet project. |
 | `review-verdicts` | The For review lane with a PR in every merge state, and the header's "N ready to merge". Nothing waits: the failing PR's CI wait (issue #377) is dismissed. |
-| `ostinato` | Three main checkouts, each with an Ostinato run record (issue #390): a run in progress, a run ended with a park that waits in Needs you (its `parked` line marked `unannounced`), and a run with no end line past its cap whose record breaks at line 4. Native only: it has no `ostinato.json`, as the TypeScript cockpit never read records. |
+| `ostinato` | Three main checkouts, each with an Ostinato run record (issue #390): a run in progress, a run ended with a park that waits in Needs you, and a run with no end line past its cap whose record breaks at line 4. Native only: it has no `ostinato.json`, as the TypeScript cockpit never read records. |
 
 ## `<scene>.input.json`
 
