@@ -311,8 +311,42 @@ export interface OwnLookups {
    * when git failed or the run is past its deadline.
    */
   repoOf: (directory: string) => string | null | undefined;
-  /** Jon's open PRs in the directory's repo; undefined when gh failed or was skipped. */
-  ownPrs: (directory: string, repo: string) => State["ownPrs"] | undefined;
+  /** Jon's open PRs in the directory's repo, or in GitHub repo `name`; undefined when gh failed or was skipped. */
+  ownPrs: (directory: string, repo: string, name?: string) => State["ownPrs"] | undefined;
+}
+
+/** A GitHub repo a chat opened a PR in, and the folder that chat runs in. */
+export interface NamedRepo {
+  name: string;
+  directory: string;
+}
+
+const PR_REPO = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+$/;
+const repoName = (url: string): string | undefined => PR_REPO.exec(url)?.[1];
+
+/** The GitHub repos open workspaces' chats opened PRs in, each with its newest chat's folder. */
+export function originRepos(origins: State["prOrigins"], workspaces: WorkspaceDir[]): NamedRepo[] {
+  const dirs = new Map(workspaces.map((w) => [w.id, w.directory]));
+  const newest = new Map<string, { directory: string; epoch: number }>();
+  for (const o of Object.values(origins)) {
+    const name = repoName(o.url);
+    const directory = dirs.get(o.workspace);
+    if (name === undefined || directory === undefined) continue;
+    if ((newest.get(name)?.epoch ?? -Infinity) < o.epoch) newest.set(name, { directory, epoch: o.epoch });
+  }
+  return [...newest].map(([name, { directory }]) => ({ name, directory })).sort((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+// Each GitHub name a folder repo is known by, from its PRs this run or before.
+function folderNames(repos: Map<string, string>, prs: State["ownPrs"][]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const map of prs) {
+    for (const [url, pr] of Object.entries(map)) {
+      const name = repoName(url);
+      if (name !== undefined && repos.has(pr.repo)) names.set(name, pr.repo);
+    }
+  }
+  return names;
 }
 
 // Each directory's repo, asking `repoOf` at most once per directory.
@@ -328,9 +362,17 @@ function reposOf(workspaces: WorkspaceDir[], repoOf: OwnLookups["repoOf"]): Map<
  * A repo whose lookup failed keeps its previous entries, and only its own,
  * so one broken repo cannot pin merged PRs from the others. When git could
  * not say which repo a directory is, every previous entry from a repo not
- * freshly asked is kept, since it may be that directory's.
+ * freshly asked is kept, since it may be that directory's. Each `named`
+ * repo no folder's lookup covers is asked by name too, its entries saved
+ * under its chat's folder; an entry is dropped once its repo is freshly
+ * asked by either route.
  */
-export function findOwnPrs(workspaces: WorkspaceDir[], previous: State["ownPrs"], look: OwnLookups): State["ownPrs"] {
+export function findOwnPrs(
+  workspaces: WorkspaceDir[],
+  previous: State["ownPrs"],
+  look: OwnLookups,
+  named: NamedRepo[] = [],
+): State["ownPrs"] {
   const dirs = reposOf(workspaces, look.repoOf);
   const unknown = [...dirs.values()].includes(undefined);
   const repos = new Map<string, string>();
@@ -343,8 +385,23 @@ export function findOwnPrs(workspaces: WorkspaceDir[], previous: State["ownPrs"]
     asked.add(repo);
     Object.assign(out, found);
   }
-  const keep = (repo: string) => !asked.has(repo) && (unknown || repos.has(repo));
-  const kept = Object.entries(previous).filter(([url, pr]) => keep(pr.repo) && !(url in out));
+  const covered = folderNames(repos, [out, previous]);
+  const askedNames = new Set([...covered].filter(([, repo]) => asked.has(repo)).map(([name]) => name));
+  const names = new Set(named.map((n) => n.name));
+  for (const { name, directory } of named) {
+    if (covered.has(name)) continue;
+    const found = look.ownPrs(directory, directory, name);
+    if (found === undefined) continue;
+    askedNames.add(name);
+    Object.assign(out, found);
+  }
+  const keep = (url: string, repo: string) => {
+    const name = repoName(url);
+    if (asked.has(repo)) return false;
+    if (name !== undefined && names.has(name)) return !askedNames.has(name);
+    return unknown || repos.has(repo);
+  };
+  const kept = Object.entries(previous).filter(([url, pr]) => keep(url, pr.repo) && !(url in out));
   return { ...Object.fromEntries(kept), ...out };
 }
 
@@ -537,18 +594,24 @@ function poll(root: string): number {
   const deadline = Date.now() + DEADLINE_MS;
   const pastDeadline = () => Date.now() > deadline;
   const prs = dropClosed(workspaces);
-  const ownPrs = findOwnPrs(workspaces, previousOwn, {
-    repoOf: (dir) => counted(tally, pastDeadline, () => gitRepo(git, dir)),
-    ownPrs: (dir, repo) => {
-      if (pastDeadline()) {
-        tally.skipped++;
-        return undefined;
-      }
-      const args = ["pr", "list", "--author", "@me", "--state", "open", "--limit", OWN_LIMIT, "--json", OWN_FIELDS];
-      const out = ghRun(gh, args, dir, tally);
-      return out === null ? undefined : ownPrsFrom(out, repo);
+  const ownPrs = findOwnPrs(
+    workspaces,
+    previousOwn,
+    {
+      repoOf: (dir) => counted(tally, pastDeadline, () => gitRepo(git, dir)),
+      ownPrs: (dir, repo, name) => {
+        if (pastDeadline()) {
+          tally.skipped++;
+          return undefined;
+        }
+        const args = ["pr", "list", "--author", "@me", "--state", "open", "--limit", OWN_LIMIT, "--json", OWN_FIELDS];
+        if (name !== undefined) args.push("--repo", name);
+        const out = ghRun(gh, args, dir, tally);
+        return out === null ? undefined : ownPrsFrom(out, repo);
+      },
     },
-  });
+    originRepos(before.prOrigins, workspaces),
+  );
   const now = Math.floor(Date.now() / 1000);
   const status = nextPoll(before.poll, tally, now);
   const counts = `${Object.keys(ownPrs).length} own${status?.error ? ", gh " + status.error : ""}`;

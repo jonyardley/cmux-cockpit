@@ -32,7 +32,7 @@ use crate::persist::{
     SavedAgent, SavedCycle, SavedPr, SavedQuiet, SavedRunning, SavedState, SavedWait, ViewMode,
     persist_url,
 };
-use crate::pr_poll::{PrPolled, shown_in};
+use crate::pr_poll::PrPolled;
 use crate::projects::Project;
 use crate::quiet_save::{QuietSaves, quiet};
 use crate::running_save::{RunningSaves, verdicts};
@@ -360,12 +360,15 @@ impl Operation for StateSet {
 /// `git` and `gh` there off the frame thread, as scripts/pr-poll.ts does
 /// (pr_poll::git_args, pr_poll::gh_args), reads them with
 /// pr_poll::answer, and sends the result back as `Event::PrPolled`.
+/// With `url`, `gh pr view` asks for that PR and `directory` is a workspace id.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PrAsk {
     pub directory: String,
     /// When it was asked, in epoch seconds: the answer carries it back.
     pub asked: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 impl Operation for PrAsk {
@@ -650,6 +653,7 @@ impl Model {
         due.into_iter()
             .map(|directory| {
                 let ask = PrAsk {
+                    url: self.session.pr_poll.url_for(&directory),
                     directory,
                     asked: now,
                 };
@@ -665,9 +669,11 @@ impl Model {
         let directory = polled.directory.clone();
         let now = polled.epoch;
         let shown = |m: &Model| {
-            m.data
-                .as_ref()
-                .map(|d| shown_in(&m.session.saved.prs, d, &directory))
+            m.data.as_ref().map(|d| {
+                m.session
+                    .pr_poll
+                    .shown_in(&m.session.saved.prs, d, &directory)
+            })
         };
         let before = shown(self);
         self.session.pr_poll.record(polled);
@@ -830,6 +836,7 @@ impl App for Cockpit {
             }
             Event::State(saved) => {
                 let s = &mut model.session;
+                s.pr_poll.origins_read(&saved.pr_origins);
                 s.pr_poll.file_read(&saved.prs, model.data.as_ref());
                 s.reseed(*saved);
                 model.running_saves.file_read();

@@ -16,6 +16,11 @@
 //! - At most MAX_IN_FLIGHT asks out at once.
 //! - A directory on its repo's default branch has no PR, and gh is not
 //!   asked (gh.rs, is_default_branch).
+//! - A directory that is not a repo, or whose repo has no GitHub remote,
+//!   may hold chats that work in another repo by `cd`. Each of its
+//!   workspaces that opened a PR (the state file's `prOrigins`) gets a
+//!   target of its own, keyed by workspace id, that asks for its newest
+//!   PR by URL under the same rules.
 //!
 //! The answers are held here and made over the state file's `prs` map on
 //! every read (overlay), so a new state file never hides a fresher answer.
@@ -29,14 +34,14 @@ mod gh;
 
 use std::collections::BTreeMap;
 
-pub use gh::{Ran, answer, default_args, gh_args, git_args};
+pub use gh::{Ran, answer, answer_url, default_args, gh_args, git_args, view_args};
 
 use serde::{Deserialize, Serialize};
 
 use crate::data::{Data, PrStatus, PullRequest, Workspace};
 use crate::js::non_empty;
 use crate::merge_wait::ready_time;
-use crate::persist::{SavedCheck, SavedPr, UNTIMED};
+use crate::persist::{SavedCheck, SavedPr, SavedPrOrigin, UNTIMED};
 use crate::pr_colors::pr_tone;
 use crate::prs::{PrHealth, health_of};
 
@@ -81,8 +86,10 @@ impl GhFailure {
 /// What the shell found for one directory.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub enum PollAnswer {
-    /// On no branch (a detached HEAD, or not a repo): it has no PR.
+    /// On no branch (a detached HEAD): it has no PR.
     NoBranch,
+    /// Not a repo: it has no PR of its own.
+    NotRepo,
     /// On the repo's default branch: it has no PR, and gh is not asked.
     DefaultBranch,
     /// git could not say, so what was known stays.
@@ -98,6 +105,7 @@ impl PollAnswer {
     pub fn log_word(&self) -> &'static str {
         match self {
             PollAnswer::NoBranch => "no branch",
+            PollAnswer::NotRepo => "not a repo",
             PollAnswer::DefaultBranch => "default branch",
             PollAnswer::GitFailed => "git failed",
             PollAnswer::Answered { pr: Some(_), .. } => "found",
@@ -110,6 +118,7 @@ impl PollAnswer {
 /// One answer, for the event that brings it back.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct PrPolled {
+    /// The ask's directory, or the workspace id an ask by URL is keyed by.
     pub directory: String,
     /// When the ask it answers was made (`PrAsk::asked`), so a late
     /// answer to an ask already made again is told from the current one.
@@ -176,26 +185,19 @@ pub fn shown(pr: &SavedPr) -> Shown {
     }
 }
 
-/// What the cards in `directory` show of their saved PRs, in tab order.
-pub fn shown_in(
-    prs: &BTreeMap<String, SavedPr>,
-    data: &Data,
-    directory: &str,
-) -> Vec<Option<Shown>> {
-    data.workspace_list()
-        .iter()
-        .filter(|w| dir_of(w) == Some(directory))
-        .map(|w| prs.get(&w.id).map(shown))
-        .collect()
-}
-
 fn dir_of(w: &Workspace) -> Option<&str> {
     non_empty(w.directory.as_deref())
 }
 
-/// One directory's poll.
+/// One directory's poll, or one workspace's by URL.
 #[derive(Debug, Clone, Default)]
 struct Target {
+    /// The PR URL a workspace's target asks by; None for a directory's.
+    origin: Option<String>,
+    /// The last definite answer: not a repo, or a repo with no GitHub remote.
+    outside: bool,
+    /// Its origin changed while an ask was out, so that answer is dropped.
+    moved: bool,
     /// When it was last asked for.
     asked: Option<f64>,
     /// An ask is out.
@@ -241,18 +243,39 @@ impl Target {
         matches!(&self.known, Some(Some(pr)) if shown(pr).health == PrHealth::Running)
     }
 
+    /// A directory whose workspaces' own PRs are asked for by URL.
+    fn outside_repo(&self) -> bool {
+        self.origin.is_none() && self.outside
+    }
+
     fn record(&mut self, answer: PollAnswer) {
         self.waiting = false;
         self.failed_on = None;
+        match &answer {
+            PollAnswer::NotRepo
+            | PollAnswer::Failed {
+                why: GhFailure::Repo,
+                ..
+            } => self.outside = true,
+            PollAnswer::NoBranch | PollAnswer::DefaultBranch | PollAnswer::Answered { .. } => {
+                self.outside = false;
+            }
+            PollAnswer::GitFailed | PollAnswer::Failed { .. } => {}
+        }
         match answer {
-            PollAnswer::NoBranch | PollAnswer::DefaultBranch => self.settle(Some(None)),
+            PollAnswer::NoBranch | PollAnswer::NotRepo | PollAnswer::DefaultBranch => {
+                self.settle(Some(None));
+            }
             PollAnswer::Answered { pr, .. } => self.settle(Some(pr)),
             PollAnswer::Failed { branch, why } => {
                 // As findPrs: what was known stays only while on its branch.
-                if matches!(&self.known, Some(Some(pr)) if pr.branch != branch) {
-                    self.known = None;
+                // A URL names one PR, so what was known of it stays.
+                if self.origin.is_none() {
+                    if matches!(&self.known, Some(Some(pr)) if pr.branch != branch) {
+                        self.known = None;
+                    }
+                    self.failed_on = Some(branch);
                 }
-                self.failed_on = Some(branch);
                 if why == GhFailure::Repo {
                     self.failures = 0;
                     self.no_remote = true;
@@ -390,6 +413,8 @@ pub struct PrPoll {
     /// The state file's `prs` as last read, to tell when the TypeScript
     /// poll wrote something newer than an answer held here.
     file: BTreeMap<String, SavedPr>,
+    /// Workspace id to the URL of the newest PR its chat opened.
+    origins: BTreeMap<String, String>,
 }
 
 impl PrPoll {
@@ -398,20 +423,99 @@ impl PrPoll {
         self.on = true;
     }
 
+    /// The state file's `prOrigins`: the newest PR each workspace's chat
+    /// opened, by its epoch. Rows that cannot be asked by are skipped.
+    pub fn origins_read(&mut self, origins: &BTreeMap<String, SavedPrOrigin>) {
+        let mut newest: BTreeMap<&str, &SavedPrOrigin> = BTreeMap::new();
+        for o in origins.values().filter(|o| o.fits()) {
+            let slot = newest.entry(o.workspace.as_str()).or_insert(o);
+            if o.epoch > slot.epoch {
+                *slot = o;
+            }
+        }
+        self.origins = newest
+            .into_iter()
+            .map(|(w, o)| (w.to_string(), o.url.clone()))
+            .collect();
+    }
+
+    /// The PR URL the target at `key` asks by, when it is a workspace's.
+    pub fn url_for(&self, key: &str) -> Option<String> {
+        self.targets.get(key)?.origin.clone()
+    }
+
+    /// Whether `w`'s PR is asked for by URL, read from its directory's answer.
+    fn asks_by_url(&self, w: &Workspace) -> bool {
+        self.origins.contains_key(&w.id)
+            && dir_of(w)
+                .and_then(|d| self.targets.get(d))
+                .is_some_and(Target::outside_repo)
+    }
+
+    /// The key of the target whose answer is `w`'s PR.
+    fn key_of<'w>(&self, w: &'w Workspace) -> Option<&'w str> {
+        if self.asks_by_url(w) {
+            Some(w.id.as_str())
+        } else {
+            dir_of(w)
+        }
+    }
+
+    /// The workspaces the target at `key` answers for.
+    fn served<'d>(&self, data: &'d Data, key: &str) -> Vec<&'d Workspace> {
+        data.workspace_list()
+            .iter()
+            .filter(|w| self.key_of(w) == Some(key))
+            .collect()
+    }
+
+    /// What the cards the target at `key` answers for show of their saved PRs, in tab order.
+    pub fn shown_in(
+        &self,
+        prs: &BTreeMap<String, SavedPr>,
+        data: &Data,
+        key: &str,
+    ) -> Vec<Option<Shown>> {
+        self.served(data, key)
+            .into_iter()
+            .map(|w| prs.get(&w.id).map(shown))
+            .collect()
+    }
+
     /// Notes what each directory's workspaces show now, dropping the
     /// directories no workspace is in any more once no ask for them is
-    /// out, so a frame that briefly lacks one never asks it twice.
+    /// out, so a frame that briefly lacks one never asks it twice. A
+    /// workspace with a PR of its own in a directory outside a repo gets
+    /// its own target, asking by URL.
     fn observe(&mut self, data: &Data) {
-        let mut seen: BTreeMap<&str, String> = BTreeMap::new();
+        let mut seen: BTreeMap<String, String> = BTreeMap::new();
+        let mut urls: BTreeMap<String, String> = BTreeMap::new();
         for w in data.workspace_list() {
-            if let Some(dir) = dir_of(w) {
-                seen.entry(dir).or_default().push_str(&stir_of(data, w));
+            let Some(dir) = dir_of(w) else {
+                continue;
+            };
+            let stir = stir_of(data, w);
+            seen.entry(dir.to_string()).or_default().push_str(&stir);
+            let outside = self.targets.get(dir).is_some_and(Target::outside_repo);
+            if let Some(url) = self.origins.get(&w.id).filter(|_| outside) {
+                seen.insert(w.id.clone(), stir);
+                urls.insert(w.id.clone(), url.clone());
             }
         }
         self.targets
-            .retain(|dir, t| t.waiting || seen.contains_key(dir.as_str()));
-        for (dir, stir) in seen {
-            let t = self.targets.entry(dir.to_string()).or_default();
+            .retain(|key, t| t.waiting || seen.contains_key(key));
+        for (key, stir) in seen {
+            let url = urls.remove(&key);
+            let t = self.targets.entry(key).or_default();
+            if url.is_some() && t.origin != url {
+                *t = Target {
+                    origin: url,
+                    asked: t.asked.filter(|_| t.waiting),
+                    waiting: t.waiting,
+                    moved: t.waiting,
+                    ..Target::default()
+                };
+            }
             if t.stir != stir {
                 t.stirred = t.asked.is_some();
                 t.stir = stir;
@@ -444,6 +548,7 @@ impl PrPoll {
                 t.asked = Some(now);
                 t.waiting = true;
                 t.stirred = false;
+                t.moved = false;
             }
         }
         picked
@@ -472,6 +577,14 @@ impl PrPoll {
         if t.asked != Some(polled.asked) {
             return;
         }
+        if t.moved {
+            *t = Target {
+                origin: t.origin.take(),
+                stir: std::mem::take(&mut t.stir),
+                ..Target::default()
+            };
+            return;
+        }
         let mut answer = polled.answer;
         if let PollAnswer::Answered { pr: Some(pr), .. } = &mut answer {
             let before = match &t.known {
@@ -495,7 +608,8 @@ impl PrPoll {
             if now == self.file.get(&w.id) {
                 continue;
             }
-            if let Some(t) = dir_of(w).and_then(|d| self.targets.get_mut(d)) {
+            let key = self.key_of(w);
+            if let Some(t) = key.and_then(|k| self.targets.get_mut(k)) {
                 let held = t.known.as_ref().map(Option::as_ref);
                 if held != Some(now) {
                     t.known = None;
@@ -515,10 +629,7 @@ impl PrPoll {
         let Some(t) = self.targets.get(directory) else {
             return BTreeMap::new();
         };
-        let here = data
-            .workspace_list()
-            .iter()
-            .filter(|w| dir_of(w) == Some(directory));
+        let here = self.served(data, directory).into_iter();
         match (&t.known, &t.failed_on) {
             (Some(known), _) => here
                 .filter(|w| self.file.get(&w.id) != known.as_ref())
@@ -536,7 +647,9 @@ impl PrPoll {
     /// an answered directory: its PR, or none.
     pub fn overlay(&self, prs: &mut BTreeMap<String, SavedPr>, data: &Data) {
         for w in data.workspace_list() {
-            let known = dir_of(w).and_then(|d| self.targets.get(d)?.known.as_ref());
+            let known = self
+                .key_of(w)
+                .and_then(|k| self.targets.get(k)?.known.as_ref());
             match known {
                 Some(Some(pr)) => {
                     prs.insert(w.id.clone(), pr.clone());
@@ -1406,5 +1519,233 @@ mod tests {
             "signed-out"
         );
         assert_eq!(answered("/a", None, 0.0).answer.log_word(), "none");
+    }
+
+    // A chat that starts outside its repo and works there by `cd`.
+
+    const COSTA: &str = "https://github.com/o/costa/pull/";
+
+    fn origin(ws: &str, number: u32, epoch: f64) -> (String, SavedPrOrigin) {
+        let url = format!("{COSTA}{number}");
+        let row = SavedPrOrigin {
+            url: url.clone(),
+            number: f64::from(number),
+            workspace: ws.into(),
+            epoch,
+            session: Some("s".into()),
+            surface: None,
+        };
+        (url, row)
+    }
+
+    fn origins(rows: &[(&str, u32, f64)]) -> BTreeMap<String, SavedPrOrigin> {
+        rows.iter().map(|(w, n, e)| origin(w, *n, *e)).collect()
+    }
+
+    fn costa_pr(number: u32) -> SavedPr {
+        let mut p = pr(&[]);
+        p.number = f64::from(number);
+        p.url = format!("{COSTA}{number}");
+        p.branch = "costa-x".into();
+        p
+    }
+
+    /// A poll whose directory `/a` has answered `first` at time 0.
+    fn after(first: PollAnswer, rows: &[(&str, u32, f64)], d: &Data) -> PrPoll {
+        let mut p = on();
+        p.origins_read(&origins(rows));
+        assert_eq!(p.due(d, 0.0), ["/a"]);
+        p.record(polled(first, 0.0));
+        p
+    }
+
+    #[test]
+    fn a_chat_outside_a_repo_is_asked_for_by_its_pr_url() {
+        let d = data(vec![ws("a", "/a"), ws("b", "/a")]);
+        let mut p = after(PollAnswer::NotRepo, &[("a", 12, 5.0)], &d);
+        assert_eq!(p.due(&d, 1.0), ["a"], "b opened no PR");
+        assert_eq!(
+            p.url_for("a").as_deref(),
+            Some("https://github.com/o/costa/pull/12")
+        );
+        assert_eq!(p.url_for("/a"), None);
+        p.record(PrPolled {
+            directory: "a".into(),
+            asked: 1.0,
+            answer: PollAnswer::Answered {
+                branch: "costa-x".into(),
+                pr: Some(costa_pr(12)),
+            },
+            epoch: 1.0,
+        });
+        let mut prs = BTreeMap::new();
+        p.overlay(&mut prs, &d);
+        assert_eq!(prs.get("a").map(|p| p.number), Some(12.0));
+        assert!(!prs.contains_key("b"));
+        assert_eq!(p.writes(&d, "a").keys().collect::<Vec<_>>(), ["a"]);
+        assert!(p.writes(&d, "/a").is_empty(), "the folder leaves a alone");
+        let mut shown = BTreeMap::new();
+        p.overlay(&mut shown, &d);
+        assert_eq!(p.shown_in(&shown, &d, "a").len(), 1);
+        assert_eq!(
+            p.shown_in(&shown, &d, "/a").len(),
+            1,
+            "only b is the folder's"
+        );
+        // A later failure keeps the PR: the URL names it.
+        let _ = p.due(&d, 400.0);
+        p.record(PrPolled {
+            directory: "a".into(),
+            asked: 400.0,
+            answer: PollAnswer::Failed {
+                branch: String::new(),
+                why: GhFailure::Unavailable,
+            },
+            epoch: 400.0,
+        });
+        let mut kept = BTreeMap::new();
+        p.overlay(&mut kept, &d);
+        assert_eq!(kept.get("a").map(|p| p.number), Some(12.0));
+    }
+
+    #[test]
+    fn a_saved_pr_by_url_is_not_cleared_before_its_own_ask() {
+        let d = data(vec![ws("a", "/a")]);
+        let mut p = on();
+        p.file_read(&file_of(&["a"], &costa_pr(12)), Some(&d));
+        p.origins_read(&origins(&[("a", 12, 5.0)]));
+        let _ = p.due(&d, 0.0);
+        p.record(polled(PollAnswer::NotRepo, 0.0));
+        assert!(p.writes(&d, "/a").is_empty());
+        let mut prs = file_of(&["a"], &costa_pr(12));
+        p.overlay(&mut prs, &d);
+        assert_eq!(prs.get("a").map(|p| p.number), Some(12.0));
+    }
+
+    #[test]
+    fn a_repo_with_no_github_remote_asks_by_url_too() {
+        let d = data(vec![ws("a", "/a")]);
+        let mut p = after(
+            failed("/a", GhFailure::Repo, 0.0).answer,
+            &[("a", 3, 1.0)],
+            &d,
+        );
+        assert_eq!(p.due(&d, 1.0), ["a"]);
+    }
+
+    #[test]
+    fn with_no_origin_a_folder_outside_a_repo_is_as_before() {
+        let d = data(vec![ws("a", "/a")]);
+        let mut p = after(PollAnswer::NotRepo, &[("z", 4, 1.0)], &d);
+        assert!(p.due(&d, 1.0).is_empty(), "z is not open here");
+        let mut prs = file_of(&["a"], &pr(&[]));
+        p.overlay(&mut prs, &d);
+        assert!(prs.is_empty(), "not a repo still clears a's entry");
+        assert_eq!(PollAnswer::NotRepo.log_word(), "not a repo");
+    }
+
+    #[test]
+    fn a_repo_on_a_branch_keeps_asking_by_branch() {
+        let d = data(vec![ws("a", "/a")]);
+        let mut p = after(
+            answered("/a", Some(pr(&[])), 0.0).answer,
+            &[("a", 12, 5.0)],
+            &d,
+        );
+        assert!(p.due(&d, 1.0).is_empty(), "no ask by URL");
+        assert_eq!(p.url_for("a"), None);
+        let mut prs = BTreeMap::new();
+        p.overlay(&mut prs, &d);
+        assert_eq!(prs.get("a").map(|p| p.number), Some(7.0));
+        // A detached HEAD is in a repo: no ask by URL either.
+        let mut p = after(PollAnswer::NoBranch, &[("a", 12, 5.0)], &d);
+        assert!(p.due(&d, 1.0).is_empty());
+    }
+
+    #[test]
+    fn the_newest_origin_is_asked_and_a_newer_one_takes_over() {
+        let d = data(vec![ws("a", "/a")]);
+        let rows = [("a", 12, 5.0), ("a", 14, 9.0), ("a", 13, 7.0)];
+        let mut p = after(PollAnswer::NotRepo, &rows, &d);
+        let _ = p.due(&d, 1.0);
+        assert_eq!(
+            p.url_for("a").as_deref(),
+            Some("https://github.com/o/costa/pull/14")
+        );
+        p.origins_read(&origins(&[("a", 14, 9.0), ("a", 15, 10.0)]));
+        assert!(p.due(&d, 2.0).is_empty(), "the ask out still counts");
+        assert_eq!(
+            p.url_for("a").as_deref(),
+            Some("https://github.com/o/costa/pull/15")
+        );
+        p.record(PrPolled {
+            directory: "a".into(),
+            asked: 1.0,
+            answer: PollAnswer::Answered {
+                branch: "costa-x".into(),
+                pr: Some(costa_pr(14)),
+            },
+            epoch: 3.0,
+        });
+        let mut prs = BTreeMap::new();
+        p.overlay(&mut prs, &d);
+        assert!(prs.is_empty(), "the old PR's answer is dropped");
+        assert_eq!(p.due(&d, 3.0), ["a"], "then the new PR is asked at once");
+    }
+
+    #[test]
+    fn a_passing_failure_keeps_a_folder_outside_its_repo() {
+        let d = data(vec![ws("a", "/a")]);
+        let mut p = after(
+            failed("/a", GhFailure::Repo, 0.0).answer,
+            &[("a", 12, 5.0)],
+            &d,
+        );
+        assert_eq!(p.due(&d, 1.0), ["a"]);
+        p.record(PrPolled {
+            directory: "a".into(),
+            asked: 1.0,
+            answer: PollAnswer::Answered {
+                branch: "costa-x".into(),
+                pr: Some(costa_pr(12)),
+            },
+            epoch: 1.0,
+        });
+        p.file_read(&file_of(&["a"], &costa_pr(12)), Some(&d));
+        for (answer, at) in [
+            (failed("/a", GhFailure::Unavailable, 0.0).answer, 2.0),
+            (PollAnswer::GitFailed, 4.0),
+        ] {
+            let at = BACKOFF_CAP_SECS * at;
+            assert!(p.due(&d, at).contains(&"/a".to_string()));
+            p.record(polled(answer, at));
+            assert!(p.writes(&d, "/a").is_empty(), "a's PR is not the folder's");
+            let mut prs = file_of(&["a"], &costa_pr(12));
+            p.overlay(&mut prs, &d);
+            assert_eq!(prs.get("a").map(|p| p.number), Some(12.0));
+        }
+    }
+
+    #[test]
+    fn a_malformed_origin_row_is_ignored() {
+        let state = r#"{"prOrigins": {
+            "x": {"url": "https://github.com/o/costa/pull/1", "number": 1, "workspace": "a"},
+            "y": {"url": "--repo=evil", "number": 2, "workspace": "a", "epoch": 9},
+            "z": "nonsense",
+            "https://github.com/o/costa/pull/3": {"url": "https://github.com/o/costa/pull/3", "number": 3, "workspace": "a", "epoch": 2}
+        }}"#;
+        let saved = crate::persist::SavedState::from_json(state).unwrap();
+        assert_eq!(saved.pr_origins.len(), 2, "x has no epoch, z is no row");
+        let d = data(vec![ws("a", "/a")]);
+        let mut p = on();
+        p.origins_read(&saved.pr_origins);
+        let _ = p.due(&d, 0.0);
+        p.record(polled(PollAnswer::NotRepo, 0.0));
+        let _ = p.due(&d, 1.0);
+        assert_eq!(
+            p.url_for("a").as_deref(),
+            Some("https://github.com/o/costa/pull/3"),
+            "y is newer but not a PR link"
+        );
     }
 }

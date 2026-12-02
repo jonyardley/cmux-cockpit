@@ -2,7 +2,8 @@
 //! thread so a slow `gh` never holds up a frame: `git` for the
 //! directory's branch, then `gh` for that branch's PRs, the commands and
 //! limits scripts/pr-poll.ts uses, read by the core's rules
-//! (pr_poll::answer). Every failure is an answer, never a panic, and the
+//! (pr_poll::answer). An ask that carries a PR's URL runs `gh pr view`
+//! for it instead (pr_poll::answer_url). Every failure is an answer, never a panic, and the
 //! log line names only what kind of answer it was: no branch, title, URL
 //! or anything gh printed, so no token can reach the log.
 
@@ -14,7 +15,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use cockpit_core::PrAsk;
-use cockpit_core::pr_poll::{PollAnswer, PrPolled, Ran, answer, default_args, gh_args, git_args};
+use cockpit_core::pr_poll::{
+    PollAnswer, PrPolled, Ran, answer, answer_url, default_args, gh_args, git_args, view_args,
+};
 
 use super::{Input, now_epoch};
 
@@ -109,11 +112,16 @@ pub fn ran_within(
     }
 }
 
-/// The real ask: `git` for the branch and the repo's default branch,
-/// then, off the default branch, `gh` for its PR.
-pub fn ask(directory: &str) -> PollAnswer {
-    let git = tool("git", &["/opt/homebrew/bin/git", "/usr/bin/git"]);
+/// The real ask: by URL, `gh` for that PR; else `git` for the branch
+/// and the repo's default branch, then, off the default branch, `gh` for
+/// its PR.
+pub fn ask(asked: &PrAsk) -> PollAnswer {
     let gh = tool("gh", &["/opt/homebrew/bin/gh", "/usr/local/bin/gh"]);
+    if let Some(url) = &asked.url {
+        return answer_url(&ran_within(&gh, &view_args(url), None, &QUIET, LIMIT));
+    }
+    let directory = asked.directory.as_str();
+    let git = tool("git", &["/opt/homebrew/bin/git", "/usr/bin/git"]);
     let branch = ran_within(&git, &git_args(directory), Some(directory), &QUIET, LIMIT);
     let default = || {
         ran_within(
@@ -139,15 +147,15 @@ pub fn log_line(a: &PollAnswer) -> String {
 /// Takes each directory from `asks` and answers it on a thread of its
 /// own (the core keeps at most two out), sending the answer and its log
 /// line back as inputs. Ends once the feed lets go of `asks`.
-pub fn serve(asks: &Receiver<PrAsk>, tx: &Sender<Input>, ask: fn(&str) -> PollAnswer) {
-    for PrAsk { directory, asked } in asks {
+pub fn serve(asks: &Receiver<PrAsk>, tx: &Sender<Input>, ask: fn(&PrAsk) -> PollAnswer) {
+    for one in asks {
         let tx = tx.clone();
         thread::spawn(move || {
-            let answer = ask(&directory);
+            let answer = ask(&one);
             let _ = tx.send(Input::Log(log_line(&answer)));
             let polled = PrPolled {
-                directory,
-                asked,
+                directory: one.directory,
+                asked: one.asked,
                 answer,
                 epoch: now_epoch(),
             };
@@ -211,6 +219,7 @@ mod tests {
             .send(PrAsk {
                 directory: "/a".into(),
                 asked: 5.0,
+                url: None,
             })
             .unwrap();
         drop(ask_tx);
