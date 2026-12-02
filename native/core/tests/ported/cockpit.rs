@@ -1005,7 +1005,7 @@ mod card_menu {
     use super::*;
 
     #[test]
-    fn offers_every_lane_and_project_at_the_top_level_ticking_the_current_ones() {
+    fn offers_every_lane_at_the_top_level_ticking_the_current_one() {
         let (mut s, data, _) = setup();
         s.clear_project_override(Some(by_id(&data, "a")));
         let menu = card_menu(&mut s, &data, Some(by_id(&data, "a")));
@@ -1016,27 +1016,27 @@ mod card_menu {
         {
             assert!(has(&menu, &format!("button:Lane: {}", lane.name)));
         }
-        for p in example_projects() {
-            assert!(has(&menu, &format!("button:Project: {}", p.name)));
-        }
-        // "a" has no directory, so it falls in Other: only its lane is ticked.
         let ticked: Vec<&String> = menu.iter().filter(|m| m.starts_with("button:✓ ")).collect();
         assert_eq!(ticked, ["button:✓ Lane: Main activity"]);
-        assert!(has(&menu, "button:No project override set"));
     }
 
     #[test]
-    fn offers_to_clear_an_override_once_one_is_set() {
+    fn offers_no_project_items_with_or_without_an_override() {
         let (mut s, data, _) = setup();
         let first = example_projects()[0].clone();
         s.move_to_project(Some(by_id(&data, "a")), first.id());
-        let menu = card_menu(&mut s, &data, Some(by_id(&data, "a")));
-        assert!(has(&menu, &format!("button:✓ Project: {}", first.name)));
-        assert!(has(&menu, "button:Clear project override"));
-        s.clear_project_override(Some(by_id(&data, "a")));
-        let menu = card_menu(&mut s, &data, Some(by_id(&data, "a")));
-        assert!(has(&menu, "button:No project override set"));
-        assert!(!menu.iter().any(|m| m.starts_with("button:✓ Project:")));
+        for set in [true, false] {
+            let menu = card_menu(&mut s, &data, Some(by_id(&data, "a")));
+            assert!(
+                !menu.iter().any(|m| m.contains("Project:")
+                    || m.contains("project override")
+                    || m.contains("New project")),
+                "{menu:?}"
+            );
+            if set {
+                s.clear_project_override(Some(by_id(&data, "a")));
+            }
+        }
     }
 }
 
@@ -1598,8 +1598,7 @@ mod new_project_from_a_card_issue_9 {
             .directory("/Users/jon/dev/scratch");
         data.workspaces.get_or_insert_with(Vec::new).push(loose);
         let loose = by_id(&data, "loose");
-        let menu = card_menu(&mut s, &data, Some(loose));
-        assert!(has(&menu, "button:New project from this folder"));
+        assert!(s.can_create_project(Some(loose)));
         s.create_project_from(Some(loose));
         assert_eq!(
             sent(&s).first().map(|(k, _)| k.as_str()),
@@ -1638,7 +1637,7 @@ mod new_project_from_a_card_issue_9 {
 
     #[test]
     fn does_nothing_for_a_card_already_in_a_project_or_with_no_folder() {
-        let (mut s, data, _) = setup();
+        let (mut s, _, _) = setup();
         let first = example_projects()[0].id().to_string();
         let matched = ws("matched").directory(&format!("/Users/jon{first}"));
         let no_folder = ws("nofolder");
@@ -1647,7 +1646,5 @@ mod new_project_from_a_card_issue_9 {
             s.create_project_from(w);
         }
         assert!(opened(&s).is_empty());
-        let menu = card_menu(&mut s, &data, Some(&matched));
-        assert!(has(&menu, "button:New project (folder has one, or none)"));
     }
 }
