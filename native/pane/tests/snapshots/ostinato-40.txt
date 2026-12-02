@@ -11,29 +11,6 @@
    ○ app three main             Idle 3h
      main
 
-   ■ LOOPS  3
-   ● app-two                     2h 18m
-     1 parked, asking, 3 of 3 issues
-     ● #41 Draft
-     ● #44 Draft
-     ● #39 Asking
-     Last 24h $41.80
-     app-two#39 needs a decision    13m
-     Should a shared note keep its old
-     link after it moves folder?
-     owner not told
-     osti answer --issue 39
-   ● app-one                     1h 30m
-     running, 2 of 3 issues
-     ● #2804 Draft
-     ● #2806 Built
-     Attempt 1h 12m of 3h
-     Last 24h $41.20 of $150
-   ● app-three                      16m
-     no end written, 1 of 1 issue
-     ● #7 No end written
-     Last 24h $0.00
-
    ■ FOR REVIEW  0
 
    ■ BACKGROUND  0

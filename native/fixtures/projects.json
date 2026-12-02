@@ -1674,7 +1674,5 @@
   ],
   "menu": null,
   "add": null,
-  "filter": null,
-  "loops": [],
-  "loops_after": null
+  "filter": null
 }

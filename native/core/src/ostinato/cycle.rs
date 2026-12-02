@@ -232,7 +232,6 @@ impl Walk {
                 question,
                 attempt,
                 sessions,
-                ..
             } => {
                 let park = CyclePark {
                     reason: reason.clone(),
