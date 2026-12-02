@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The All view: the five lanes. A card waiting on Jon stays in its lane
+/// The All view: the five lanes, with the Loops section after the lane
+/// the core names (docs/design.md#loops-section). A card waiting on Jon stays in its lane
 /// with a dot on its badge (issue #314); the All tab counts them.
 /// Each lane header carries its own section gap above it, so the lanes
 /// sit flush and their drop areas meet. While the project filter is on,
@@ -15,8 +16,11 @@ struct AllView: View {
                 FilterChip(label: chip.label, color: chip.color)
             }
             VStack(alignment: .leading, spacing: 0) {
+                let spot = LoopText.spot(panel)
+                if spot == .top { LoopsSection(loops: panel.loops) }
                 ForEach(panel.lanes, id: \.key) { lane in
                     LaneView(lane: lane, top: tops[String(describing: lane.key)] ?? 0)
+                    if spot == .after(lane.key) { LoopsSection(loops: panel.loops) }
                 }
             }
             .coordinateSpace(name: FloatingCard.space)

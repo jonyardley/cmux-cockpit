@@ -966,4 +966,59 @@ do {
     check(RunText.ended(saturday, zone: london, now: saturday.addingTimeInterval(24.5 * 3600)) == "Sat 23:30", "two days on across the short day")
 }
 
+
+// MARK: The Loops section (issue #453)
+
+if let panel = load("ostinato") {
+    check(panel.loopsAfter.map { LoopText.spot(panel) == .after($0) } ?? false, "the section follows the lane the core names")
+    check(panel.lanes.first.map { LoopText.spot(panel) == .after($0.key) } ?? false, "which is the first lane")
+    var none = panel
+    none.loopsAfter = nil
+    check(LoopText.spot(none) == .top, "with no lane named it goes at the top")
+    none.loopsAfter = "no-such-lane"
+    check(LoopText.spot(none) == .top, "a lane the panel does not draw puts it at the top, never nowhere")
+    none.loops = []
+    check(LoopText.spot(none) == nil, "no loop, no section")
+    check(LoopText.pill(panel.loops) == PillColors(bg: .clayCount, fg: .clayText), "a loop asking tints the count clay")
+    let calm = panel.loops.filter { $0.kind != .asking }
+    check(LoopText.pill(calm) == PillColors(bg: .blueCount, fg: .blueText), "one running tints it blue")
+    check(LoopText.pill(calm.filter { $0.kind == .ended }) == PillColors(bg: .countBg, fg: .metaText), "only ended leaves it grey")
+    if let asking = panel.loops.first(where: { $0.kind == .asking }), let park = asking.parks.first {
+        let words = LoopText.words(asking)
+        check(words.first == asking.project && words.contains(asking.status), "a loop's card opens with its project and status")
+        check(LoopText.parkHead(park) == "app-two#39 needs a decision, waiting 13m", "a park says what and how long")
+        check(park.unannounced && words.contains(Words.ownerNotTold), "an unannounced park warns")
+        check(words.contains(park.question) && words.contains("osti answer --issue 39"), "the whole question and the core's answer line")
+        var quiet = park
+        quiet.unannounced = false
+        quiet.copy = nil
+        quiet.waited = ""
+        var row = asking
+        row.parks = [quiet]
+        let plain = LoopText.words(row)
+        check(!plain.contains(Words.ownerNotTold) && !plain.contains(Words.copy), "no warning when told, no copy without a line")
+        check(LoopText.parkHead(quiet) == "app-two#39 needs a decision", "no wait, no waiting words")
+    } else {
+        check(false, "the ostinato scene has an asking loop with a park")
+    }
+} else {
+    check(false, "ostinato decodes")
+}
+if let panel = load("projects") {
+    check(LoopText.spot(panel) == nil, "Projects draws no Loops section")
+}
+let issue = LoopIssue(item: "app-two#41", number: 41, stage: "Built", attempt: 1, ink: .blueText, url: nil)
+check(LoopText.label(issue) == "#41" && LoopText.stage(issue) == "Built", "an issue reads by its number and stage")
+var retried = issue
+retried.attempt = 2
+check(LoopText.stage(retried) == "Built, attempt 2", "a later attempt says which")
+var unnumbered = issue
+unnumbered.number = nil
+unnumbered.item = "app-two-notes"
+check(LoopText.label(unnumbered) == "app-two-notes", "an issue with no number reads by its key")
+for (word, pinned) in [(Words.loops, "Loops"), (Words.copy, "Copy"), (Words.copied, "Copied"),
+                       (Words.ownerNotTold, "Owner not told on the issue"), (Words.attempt, "attempt"), (Words.waitingFor, "waiting")] {
+    check(word == pinned, "the Loops section's \"\(pinned)\"")
+}
+
 exit(failures == 0 ? 0 : 1)
