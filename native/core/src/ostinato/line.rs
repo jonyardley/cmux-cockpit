@@ -201,7 +201,8 @@ pub enum Event {
         attempt: Option<u32>,
         sessions: Vec<String>,
         /// The loop could not tell the owner: its `unannounced` field
-        /// says "true". Any other value, or none, was announced.
+        /// is the text "true", as Ostinato's docs/record-format.md
+        /// (`parked`) writes it. Any other value, or none, was announced.
         unannounced: bool,
     },
     AttemptEnded {

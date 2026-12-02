@@ -649,7 +649,9 @@ pub struct Panel {
     pub filter: Option<FilterMenu>,
     /// The Loops section (issue #453): every Ostinato loop running,
     /// asking, or ended in the last 12 hours, across projects, asking
-    /// first. Empty draws no section.
+    /// first. The project filter leaves it whole, as a loop is the
+    /// record's repo, not one of the table's projects. Empty in Projects
+    /// and with no loop, and empty draws no section.
     pub loops: Vec<LoopRow>,
     /// The lane the All view draws the Loops section after: the first
     /// lane's key. None in Projects, which draws no section.

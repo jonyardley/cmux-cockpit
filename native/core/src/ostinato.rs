@@ -395,6 +395,7 @@ mod tests {
                     "May the session run the database migration script, or should it stop at the plan?"
                         .into(),
                 at: at("2026-11-10T09:31:10Z"),
+                unannounced: false,
             }]
         );
         assert_eq!(first.phase, Phase::Running);

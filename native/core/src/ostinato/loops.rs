@@ -1,7 +1,7 @@
 //! The Loops section (issue #453): one row per Ostinato loop, across
 //! every record the runner hands on, not only those a workspace carries.
 //! A loop shows while it runs, while a park of its record still waits on
-//! Jon, and for 12 hours after it ends. Asking loops come first, then
+//! Jon (one not dismissed in Needs you), and for 12 hours after it ends. Asking loops come first, then
 //! running, then ended, each by project name. Each row carries the run's
 //! card (card.rs) and what the card lacks: a mini row per issue, the
 //! attempt's time and the day's spend against their caps, and each
@@ -12,7 +12,7 @@
 use serde::Serialize;
 
 use super::card::{Gauge, RunCard, gauges, reason_words, run_card, stage_word, web_link};
-use super::line::{Event, Outcome};
+use super::line::Outcome;
 use super::run::{Attempt, Park, Phase, RunState};
 use super::{Ostinato, Record};
 use crate::js::num_text;
@@ -57,8 +57,9 @@ pub struct LoopPark {
     pub reason: String,
     /// The whole question, never clipped.
     pub question: String,
-    /// What Jon copies to answer: "osti answer --issue 39".
-    pub copy: String,
+    /// What Jon copies to answer: "osti answer --issue 39"; None when
+    /// the item has no plain issue number, and no copy line shows.
+    pub copy: Option<String>,
     /// How long it has waited: "12m".
     pub waited: String,
     /// The loop could not tell the owner on the issue.
@@ -92,17 +93,18 @@ pub struct LoopRow {
     pub parks: Vec<LoopPark>,
 }
 
-/// The number after an item key's last "#".
+/// The number after an item key's last "#", digits only.
 fn number_of(item: &str) -> Option<u64> {
-    item.rsplit_once('#').and_then(|(_, n)| n.parse().ok())
+    let (_, n) = item.rsplit_once('#')?;
+    let digits = !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
+    digits.then(|| n.parse().ok()).flatten()
 }
 
-/// The line that answers a park on `item`: its number, else its key.
-pub fn answer_line(item: &str) -> String {
-    match number_of(item) {
-        Some(n) => format!("osti answer --issue {n}"),
-        None => format!("osti answer --issue {item}"),
-    }
+/// The line that answers a park on `item`, for Jon to paste in a
+/// terminal: built from the item's number alone, so no text a record
+/// holds reaches the shell; None when the item has no plain number.
+pub fn answer_line(item: &str) -> Option<String> {
+    number_of(item).map(|n| format!("osti answer --issue {n}"))
 }
 
 /// The issue's stage and ink, from its newest attempt.
@@ -160,22 +162,14 @@ fn capitalised(text: &str) -> String {
     })
 }
 
-/// Whether a park waiting in `record` told nobody.
-fn unannounced(record: &Record, p: &Park) -> bool {
-    record.lines.iter().any(|l| {
-        l.at == p.at
-            && matches!(&l.event, Event::Parked { item, unannounced: true, .. } if *item == p.item)
-    })
-}
-
-fn park(record: &Record, p: &Park, now: f64) -> LoopPark {
+fn park(p: &Park, now: f64) -> LoopPark {
     LoopPark {
         item: p.item.clone(),
         reason: reason_words(&p.reason),
         question: p.question.clone(),
         copy: answer_line(&p.item),
         waited: fmt_elapsed((now - p.at).max(0.0)),
-        unannounced: unannounced(record, p),
+        unannounced: p.unannounced,
     }
 }
 
@@ -211,8 +205,17 @@ fn kind_of(run: &RunState, now: f64) -> Option<LoopKind> {
     }
 }
 
-fn row(key: &str, record: &Record, now: f64) -> Option<LoopRow> {
-    let state = record.state(now);
+/// Whether the park at `at` is one a dismissal in `dismissals` covers:
+/// a key that names this record's park (wait.rs), at or after it.
+fn dismissed(record: &Record, at: f64, dismissals: &[f64]) -> bool {
+    dismissals.iter().any(|d| at <= *d && record.parked_at(*d))
+}
+
+fn row(key: &str, record: &Record, now: f64, dismissals: &[f64]) -> Option<LoopRow> {
+    let mut state = record.state(now);
+    if let Some(run) = state.run.as_mut() {
+        run.waiting.retain(|p| !dismissed(record, p.at, dismissals));
+    }
     let run = state.run.as_ref()?;
     let kind = kind_of(run, now)?;
     let card = run_card(&state, now)?;
@@ -240,20 +243,22 @@ fn row(key: &str, record: &Record, now: f64) -> Option<LoopRow> {
         issues: issues(run),
         time,
         spend,
-        parks: run.waiting.iter().map(|p| park(record, p, now)).collect(),
+        parks: run.waiting.iter().map(|p| park(p, now)).collect(),
         card,
     })
 }
 
 impl Ostinato {
-    /// Every loop the section shows at epoch `now`, in its order.
-    pub fn loops(&self, now: f64) -> Vec<LoopRow> {
+    /// Every loop the section shows at epoch `now`, in its order;
+    /// `dismissals` are the park dismissal keys saved on any workspace,
+    /// and a park one covers no longer asks here either.
+    pub fn loops(&self, now: f64, dismissals: &[f64]) -> Vec<LoopRow> {
         let mut out: Vec<LoopRow> = self
             .records
             .iter()
-            .filter_map(|(key, r)| row(key, r, now))
+            .filter_map(|(key, r)| row(key, r, now, dismissals))
             .collect();
-        out.sort_by(|a, b| (a.kind, &a.project, &a.key).cmp(&(b.kind, &b.project, &b.key)));
+        out.sort_by_cached_key(|r| (r.kind, r.project.to_lowercase(), r.key.clone()));
         out
     }
 }
@@ -350,6 +355,10 @@ mod tests {
     }
 
     fn loops(records: &[(&str, String)], now: &str) -> Vec<LoopRow> {
+        dismissed_loops(records, now, &[])
+    }
+
+    fn dismissed_loops(records: &[(&str, String)], now: &str, keys: &[f64]) -> Vec<LoopRow> {
         let mut o = Ostinato::default();
         o.take(OstinatoFeed {
             records: records
@@ -358,7 +367,7 @@ mod tests {
                 .collect(),
             ..OstinatoFeed::default()
         });
-        o.loops(at(now))
+        o.loops(at(now), keys)
     }
 
     fn keys(rows: &[LoopRow]) -> Vec<(&str, LoopKind)> {
@@ -419,7 +428,7 @@ mod tests {
                 item: "b#2".into(),
                 reason: "needs a decision".into(),
                 question: "Keep the old link?".into(),
-                copy: "osti answer --issue 2".into(),
+                copy: Some("osti answer --issue 2".into()),
                 waited: "1d".into(),
                 unannounced: true,
             }]
@@ -431,6 +440,37 @@ mod tests {
         let told = parked("x/b").replace(r#","unannounced":"true""#, "");
         let rows = loops(&[("x/b", told)], "2026-12-02T11:00:00Z");
         assert!(!rows[0].parks[0].unannounced);
+    }
+
+    #[test]
+    fn a_dismissed_park_stops_asking_and_its_loop_ages_out() {
+        let rec = [("x/b", parked("x/b"))];
+        let key = [at("2026-12-02T09:00:00Z")];
+        let rows = dismissed_loops(&rec, "2026-12-02T11:00:00Z", &key);
+        assert_eq!(keys(&rows), [("x/b", LoopKind::Ended)]);
+        assert!(rows[0].parks.is_empty());
+        assert_eq!(rows[0].status, "ended, 2 of 5 issues");
+        assert!(dismissed_loops(&rec, "2026-12-03T09:00:00Z", &key).is_empty());
+        // A key naming no park of this record dismisses nothing.
+        let other = [at("2026-12-02T09:30:00Z")];
+        let rows = dismissed_loops(&rec, "2026-12-03T09:00:00Z", &other);
+        assert_eq!(keys(&rows), [("x/b", LoopKind::Asking)]);
+    }
+
+    #[test]
+    fn a_capital_in_a_project_name_does_not_jump_the_order() {
+        let rows = loops(
+            &[("x/b", running("x/b")), ("x/a", running("X/A"))],
+            "2026-12-02T09:30:00Z",
+        );
+        let names: Vec<&str> = rows.iter().map(|r| r.project.as_str()).collect();
+        assert_eq!(names, ["A", "b"]);
+        let rows = loops(
+            &[("x/z", running("x/Zeta")), ("x/a", running("x/app"))],
+            "2026-12-02T09:30:00Z",
+        );
+        let names: Vec<&str> = rows.iter().map(|r| r.project.as_str()).collect();
+        assert_eq!(names, ["app", "Zeta"]);
     }
 
     #[test]
@@ -479,8 +519,22 @@ mod tests {
     }
 
     #[test]
-    fn the_answer_line_takes_the_number_else_the_key() {
-        assert_eq!(answer_line("app-two#39"), "osti answer --issue 39");
-        assert_eq!(answer_line("LIN-12"), "osti answer --issue LIN-12");
+    fn the_answer_line_takes_a_plain_number_or_nothing() {
+        assert_eq!(
+            answer_line("app-two#39").as_deref(),
+            Some("osti answer --issue 39")
+        );
+        for hostile in [
+            "LIN-12",
+            "x; touch /tmp/p",
+            "a#1; touch /tmp/p",
+            "a#$(id)",
+            "a#1\nrm -rf ~",
+            "a#'1'",
+            "a#+1",
+            "a#",
+        ] {
+            assert_eq!(answer_line(hostile), None, "{hostile}");
+        }
     }
 }
