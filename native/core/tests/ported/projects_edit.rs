@@ -84,17 +84,16 @@ mod the_card_menu {
     use super::*;
 
     #[test]
-    fn keeps_only_making_a_project_editing_moved_to_the_header() {
+    fn offers_no_project_items_editing_moved_to_the_header() {
         let w = ws("w1").directory("/Users/jon/dev/scratch/src");
         let (mut s, data) = setup(vec![w.clone()]);
         let items = menu_words(&s.card_menu(&data, Some(&w)));
-        assert!(items.contains(&"button:New project (folder has one, or none)".to_string()));
         assert!(
-            !items
-                .iter()
-                .any(|i| ["Next colour", "Next icon", "Remove project"]
+            !items.iter().any(
+                |i| ["New project", "Next colour", "Next icon", "Remove project"]
                     .iter()
-                    .any(|x| i.contains(x))),
+                    .any(|x| i.contains(x))
+            ),
             "{items:?}"
         );
     }

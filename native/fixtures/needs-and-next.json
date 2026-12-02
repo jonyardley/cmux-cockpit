@@ -238,44 +238,6 @@
               "Divider",
               {
                 "Item": {
-                  "label": "Project: App One",
-                  "action": {
-                    "Project": "/dev/app-one"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Two",
-                  "action": {
-                    "Project": "/dev/app-two"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Three",
-                  "action": {
-                    "Project": "/dev/app-three"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "No project override set",
-                  "action": "ClearProjectOverride"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "New project (folder has one, or none)",
-                  "action": "NewProjectFromFolder"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
                   "label": "Pin",
                   "action": "TogglePin"
                 }
@@ -290,6 +252,12 @@
                 "Item": {
                   "label": "No PR to open",
                   "action": "OpenPr"
+                }
+              },
+              {
+                "Item": {
+                  "label": "Copy session ID",
+                  "action": "CopySessionId"
                 }
               },
               {
@@ -396,44 +364,6 @@
               "Divider",
               {
                 "Item": {
-                  "label": "Project: App One",
-                  "action": {
-                    "Project": "/dev/app-one"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Two",
-                  "action": {
-                    "Project": "/dev/app-two"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Three",
-                  "action": {
-                    "Project": "/dev/app-three"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "No project override set",
-                  "action": "ClearProjectOverride"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "New project (folder has one, or none)",
-                  "action": "NewProjectFromFolder"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
                   "label": "Pin",
                   "action": "TogglePin"
                 }
@@ -448,6 +378,12 @@
                 "Item": {
                   "label": "No PR to open",
                   "action": "OpenPr"
+                }
+              },
+              {
+                "Item": {
+                  "label": "Copy session ID",
+                  "action": "CopySessionId"
                 }
               },
               {
@@ -554,44 +490,6 @@
               "Divider",
               {
                 "Item": {
-                  "label": "Project: App One",
-                  "action": {
-                    "Project": "/dev/app-one"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Two",
-                  "action": {
-                    "Project": "/dev/app-two"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Three",
-                  "action": {
-                    "Project": "/dev/app-three"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "No project override set",
-                  "action": "ClearProjectOverride"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "New project (folder has one, or none)",
-                  "action": "NewProjectFromFolder"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
                   "label": "Pin",
                   "action": "TogglePin"
                 }
@@ -606,6 +504,12 @@
                 "Item": {
                   "label": "No PR to open",
                   "action": "OpenPr"
+                }
+              },
+              {
+                "Item": {
+                  "label": "Copy session ID",
+                  "action": "CopySessionId"
                 }
               },
               {
@@ -712,44 +616,6 @@
               "Divider",
               {
                 "Item": {
-                  "label": "Project: App One",
-                  "action": {
-                    "Project": "/dev/app-one"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Two",
-                  "action": {
-                    "Project": "/dev/app-two"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Three",
-                  "action": {
-                    "Project": "/dev/app-three"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "No project override set",
-                  "action": "ClearProjectOverride"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "New project (folder has one, or none)",
-                  "action": "NewProjectFromFolder"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
                   "label": "Pin",
                   "action": "TogglePin"
                 }
@@ -764,6 +630,12 @@
                 "Item": {
                   "label": "No PR to open",
                   "action": "OpenPr"
+                }
+              },
+              {
+                "Item": {
+                  "label": "Copy session ID",
+                  "action": "CopySessionId"
                 }
               },
               {
@@ -870,44 +742,6 @@
               "Divider",
               {
                 "Item": {
-                  "label": "Project: App One",
-                  "action": {
-                    "Project": "/dev/app-one"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Two",
-                  "action": {
-                    "Project": "/dev/app-two"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Three",
-                  "action": {
-                    "Project": "/dev/app-three"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "No project override set",
-                  "action": "ClearProjectOverride"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "New project (folder has one, or none)",
-                  "action": "NewProjectFromFolder"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
                   "label": "Pin",
                   "action": "TogglePin"
                 }
@@ -922,6 +756,12 @@
                 "Item": {
                   "label": "No PR to open",
                   "action": "OpenPr"
+                }
+              },
+              {
+                "Item": {
+                  "label": "Copy session ID",
+                  "action": "CopySessionId"
                 }
               },
               {
@@ -1018,44 +858,6 @@
                   "action": {
                     "Lane": "unsorted"
                   }
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "Project: App One",
-                  "action": {
-                    "Project": "/dev/app-one"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Two",
-                  "action": {
-                    "Project": "/dev/app-two"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Three",
-                  "action": {
-                    "Project": "/dev/app-three"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "No project override set",
-                  "action": "ClearProjectOverride"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "New project (folder has one, or none)",
-                  "action": "NewProjectFromFolder"
                 }
               },
               "Divider",
@@ -1171,44 +973,6 @@
                   "action": {
                     "Lane": "unsorted"
                   }
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "Project: App One",
-                  "action": {
-                    "Project": "/dev/app-one"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Two",
-                  "action": {
-                    "Project": "/dev/app-two"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "Project: App Three",
-                  "action": {
-                    "Project": "/dev/app-three"
-                  }
-                }
-              },
-              {
-                "Item": {
-                  "label": "No project override set",
-                  "action": "ClearProjectOverride"
-                }
-              },
-              "Divider",
-              {
-                "Item": {
-                  "label": "New project (folder has one, or none)",
-                  "action": "NewProjectFromFolder"
                 }
               },
               "Divider",

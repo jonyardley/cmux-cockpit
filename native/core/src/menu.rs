@@ -55,6 +55,9 @@ pub enum MenuAction {
     OpenProject,
     /// The project menu's Edit project.
     EditProject,
+    /// Puts the card's Claude session id on the clipboard; only offered
+    /// with one.
+    CopySessionId,
 }
 
 /// One line of a menu: an item, or a divider between groups.
@@ -127,27 +130,15 @@ impl Session {
             MenuItem::item(label, MenuAction::Lane(l.key.clone()))
         }));
         items.push(MenuItem::Divider);
-        let project = w.map(|w| self.project_key(w));
-        items.extend(self.projects.iter().map(|p| {
-            let on = project.as_deref() == Some(p.id());
-            let label = ticked(on, format!("Project: {}", p.name));
-            MenuItem::item(label, MenuAction::Project(p.id().to_string()))
-        }));
-        let clear = if self.has_project_override(w) {
-            "Clear project override"
-        } else {
-            "No project override set"
-        };
-        items.push(MenuItem::item(clear, MenuAction::ClearProjectOverride));
-        items.push(MenuItem::Divider);
-        // Only making a project lives on the card; editing one is on its header.
-        let make = if self.can_create_project(w) {
-            "New project from this folder"
-        } else {
-            "New project (folder has one, or none)"
-        };
-        items.push(MenuItem::item(make, MenuAction::NewProjectFromFolder));
-        items.push(MenuItem::Divider);
+        // The project items left the card, so this is the only way back
+        // from a Move to project saved before they did.
+        if self.has_project_override(w) {
+            items.push(MenuItem::item(
+                "Clear project override",
+                MenuAction::ClearProjectOverride,
+            ));
+            items.push(MenuItem::Divider);
+        }
         let pinned = w.is_some_and(Workspace::is_pinned);
         items.push(MenuItem::item(
             if pinned { "Unpin" } else { "Pin" },
@@ -169,6 +160,9 @@ impl Session {
         }
         if branch_of(w).is_some() {
             items.push(MenuItem::item("Copy branch", MenuAction::CopyBranch));
+        }
+        if self.session_id_of(w).is_some() {
+            items.push(MenuItem::item("Copy session ID", MenuAction::CopySessionId));
         }
         let needs = if self.is_needs_dismissed(w) {
             "Restore needs you"
@@ -312,6 +306,11 @@ impl Session {
                     });
                 }
             }
+            MenuAction::CopySessionId => {
+                if let Some(text) = self.session_id_of(w) {
+                    self.outbox.push(Outbound::Copy { text });
+                }
+            }
             MenuAction::ToggleNeeds => {
                 if self.is_needs_dismissed(w) {
                     self.restore_needs(w);
@@ -328,6 +327,18 @@ impl Session {
         pr_summary(&self.saved, w, 0.0)
             .as_ref()
             .and_then(PrSummary::web_link)
+    }
+
+    /// The Claude session id of the agent the card speaks for. A stand-in
+    /// for a CI wait or a park has a made-up id, and so does an agent the
+    /// runner saw before Claude Code named its session ("pid:" and its
+    /// pid, runner/src/join.rs), so neither has one. The runner marks
+    /// every agent it reports "claude", so no kind means not Claude Code.
+    fn session_id_of(&mut self, w: Option<&Workspace>) -> Option<String> {
+        self.agent_of(w)
+            .filter(|a| !a.stand_in && a.kind.as_deref() == Some("claude"))
+            .map(|a| a.id)
+            .filter(|id| !id.is_empty() && !id.starts_with("pid:"))
     }
 
     /// A cmux workspace action (pin, unpin, mark_read) on the card.
@@ -360,7 +371,7 @@ mod tests {
     }
 
     /// Main activity with its anchor and card `a` (in /x/dev/app on branch
-    /// feat, PR #7 with a link), Parked with its anchor, and a pinned card `p` with no
+    /// feat, PR #7 with a link, agent sess-1), Parked with its anchor, and a pinned card `p` with no
     /// folder.
     fn data() -> Data {
         serde_json::from_value(serde_json::json!({
@@ -372,7 +383,8 @@ mod tests {
             "workspaces": [
                 { "id": "anchor-main", "title": "Main activity", "group": "g-main" },
                 { "id": "a", "group": "g-main", "directory": "/x/dev/app", "branch": "feat",
-                  "pr": { "number": 7, "status": "open", "url": "https://example.com/pr/7" } },
+                  "pr": { "number": 7, "status": "open", "url": "https://example.com/pr/7" },
+                  "agents": [{ "id": "sess-1", "kind": "claude", "status": "thinking" }] },
                 { "id": "anchor-parked", "title": "Parked", "group": "g-parked" },
                 { "id": "p", "group": "g-parked", "pinned": true },
             ],
@@ -407,20 +419,59 @@ mod tests {
                 "Lane: Parked",
                 "Lane: Unsorted",
                 "",
-                "✓ Project: App",
-                "Project: Applet",
-                "No project override set",
-                "",
-                "New project (folder has one, or none)",
-                "",
                 "Pin",
                 "Mark read",
                 "Open PR #7",
                 "Copy PR link",
                 "Copy branch",
+                "Copy session ID",
                 "Dismiss needs you",
             ]
         );
+    }
+
+    #[test]
+    fn offers_to_clear_a_saved_project_override_and_nothing_without_one() {
+        let (mut s, d) = (session(), data());
+        let words = |s: &mut Session| {
+            let items = s.card_menu(&d, d.ws_by_id("p"));
+            labels(&items)
+                .iter()
+                .map(|w| w.to_string())
+                .collect::<Vec<_>>()
+        };
+        assert!(!words(&mut s).iter().any(|w| w.contains("project override")));
+        s.move_to_project(d.ws_by_id("p"), "/dev/app");
+        let with = words(&mut s);
+        assert_eq!(
+            &with[6..=10],
+            ["Lane: Unsorted", "", "Clear project override", "", "Unpin"]
+        );
+        open_card(&mut s, &d, "p");
+        s.menu(&d, MenuEvent::Pick(MenuAction::ClearProjectOverride));
+        assert!(!s.has_project_override(d.ws_by_id("p")));
+        assert!(!words(&mut s).iter().any(|w| w.contains("project override")));
+    }
+
+    #[test]
+    fn offers_copy_session_id_only_for_a_named_claude_code_session() {
+        for agent in [
+            serde_json::json!({ "id": "sess-2", "kind": "codex", "status": "thinking" }),
+            serde_json::json!({ "id": "sess-2", "status": "thinking" }),
+            serde_json::json!({ "id": "pid:42", "kind": "claude", "status": "thinking" }),
+        ] {
+            let d: Data = serde_json::from_value(serde_json::json!({
+                "epoch": 1000.0,
+                "workspaces": [{ "id": "c", "agents": [agent] }],
+            }))
+            .unwrap();
+            let mut s = session();
+            let items = s.card_menu(&d, d.ws_by_id("c"));
+            assert!(!labels(&items).contains(&"Copy session ID"), "{agent}");
+            open_card(&mut s, &d, "c");
+            s.menu(&d, MenuEvent::Pick(MenuAction::CopySessionId));
+            assert!(s.outbox().is_empty(), "{agent}");
+        }
     }
 
     #[test]
@@ -433,8 +484,8 @@ mod tests {
         assert!(words.contains(&"No PR to open"));
         assert!(!words.contains(&"Copy PR link"));
         assert!(!words.contains(&"Copy branch"));
+        assert!(!words.contains(&"Copy session ID"));
         assert!(words.contains(&"New session (project has no folder)"));
-        assert!(!words.iter().any(|w| w.starts_with("✓ Project")));
     }
 
     #[test]
@@ -609,11 +660,12 @@ mod tests {
     }
 
     #[test]
-    fn copies_the_pr_link_and_the_branch_and_nothing_without_them() {
+    fn copies_the_pr_link_branch_and_session_id_and_nothing_without_them() {
         let (mut s, d) = (session(), data());
         for (action, text) in [
             (MenuAction::CopyPrLink, "https://example.com/pr/7"),
             (MenuAction::CopyBranch, "feat"),
+            (MenuAction::CopySessionId, "sess-1"),
         ] {
             open_card(&mut s, &d, "a");
             s.menu(&d, MenuEvent::Pick(action.clone()));
@@ -625,13 +677,14 @@ mod tests {
     }
 
     #[test]
-    fn offers_copy_pr_link_only_for_a_web_link_and_copy_branch_only_when_set() {
+    fn offers_copy_pr_link_only_for_a_web_link_and_copy_branch_and_session_id_only_when_set() {
         let mut s = session();
         let d: Data = serde_json::from_value(serde_json::json!({
             "epoch": 1000.0,
             "workspaces": [
                 { "id": "a", "branch": "",
-                  "pr": { "number": 7, "status": "open", "url": "file:///x" } },
+                  "pr": { "number": 7, "status": "open", "url": "file:///x" },
+                  "agents": [{ "id": "", "kind": "claude", "status": "thinking" }] },
             ],
         }))
         .unwrap();
@@ -640,24 +693,16 @@ mod tests {
         assert!(words.contains(&"PR #7 has no link"));
         assert!(!words.contains(&"Copy PR link"));
         assert!(!words.contains(&"Copy branch"));
-        for action in [MenuAction::CopyPrLink, MenuAction::CopyBranch] {
+        assert!(!words.contains(&"Copy session ID"));
+        for action in [
+            MenuAction::CopyPrLink,
+            MenuAction::CopyBranch,
+            MenuAction::CopySessionId,
+        ] {
             open_card(&mut s, &d, "a");
             s.menu(&d, MenuEvent::Pick(action));
             assert!(s.outbox().is_empty());
         }
-    }
-
-    #[test]
-    fn moves_to_a_project_and_clears_the_override() {
-        let (mut s, d) = (session(), data());
-        open_card(&mut s, &d, "p");
-        s.menu(&d, MenuEvent::Pick(MenuAction::Project("/dev/app".into())));
-        let items = s.card_menu(&d, d.ws_by_id("p"));
-        assert!(labels(&items).contains(&"✓ Project: App"));
-        assert!(labels(&items).contains(&"Clear project override"));
-        open_card(&mut s, &d, "p");
-        s.menu(&d, MenuEvent::Pick(MenuAction::ClearProjectOverride));
-        assert!(!s.has_project_override(d.ws_by_id("p")));
     }
 
     #[test]

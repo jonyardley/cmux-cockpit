@@ -20,6 +20,9 @@
 
  ▾ ■ FOR REVIEW  2
    ● Ended agent           Finished 15m
+   ○ Left off                   Idle 1h
+
+ ▾ ■ BACKGROUND  2
 ┌ Card ────────────────────────────────┐
 │▌New session (project has no folder)  │
 │──────────────────────────────────────│
@@ -29,15 +32,9 @@
 │ Lane: Parked                         │
 │ Lane: Unsorted                       │
 │──────────────────────────────────────│
-│ Project: App One                     │
-│ Project: App Two                     │
-│ Project: App Three                   │
-│ No project override set              │
-│──────────────────────────────────────│
-│ New project (folder has one, or…     │
-│──────────────────────────────────────│
 │ Pin                                  │
 │ Mark read                            │
 │ No PR to open                        │
+│ Copy session ID                      │
 │ Dismiss needs you                    │
 └ Enter picks · Esc closes ────────────┘

@@ -56,7 +56,7 @@
         "title": "Long build"
       },
       {
-        "agents": [{ "id": "a5", "lastActivityAt": 999640, "sinceEpoch": 999640, "status": "idle" }],
+        "agents": [{ "id": "a5", "kind": "claude", "lastActivityAt": 999640, "sinceEpoch": 999640, "status": "idle" }],
         "group": "g-main",
         "id": "ready",
         "latestMessage": "Done: the strip now groups by repo.",

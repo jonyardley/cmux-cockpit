@@ -39,6 +39,7 @@
   { "Menu": { "Pick": "OpenPr" } },
   { "Menu": { "Pick": "CopyPrLink" } },
   { "Menu": { "Pick": "CopyBranch" } },
+  { "Menu": { "Pick": "CopySessionId" } },
   { "Menu": { "Pick": "ToggleNeeds" } },
   { "Menu": { "Pick": "OpenProject" } },
   { "Menu": { "Pick": "EditProject" } },

@@ -93,8 +93,9 @@ fn variants(e: &Event) -> Option<Vec<(&'static str, usize, usize)>> {
             MenuAction::EditProject => 10,
             MenuAction::CopyPrLink => 11,
             MenuAction::CopyBranch => 12,
+            MenuAction::CopySessionId => 13,
         };
-        out.push(("Pick", n, 13));
+        out.push(("Pick", n, 14));
     }
     Some(out)
 }

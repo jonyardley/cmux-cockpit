@@ -65,6 +65,7 @@ let every: [SidebarAction] = [
     .menu(.pick(.openPr)),
     .menu(.pick(.copyPrLink)),
     .menu(.pick(.copyBranch)),
+    .menu(.pick(.copySessionId)),
     .menu(.pick(.toggleNeeds)),
     .menu(.pick(.openProject)),
     .menu(.pick(.editProject)),
