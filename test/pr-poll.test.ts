@@ -465,6 +465,36 @@ describe("findOwnPrs", () => {
     const failing: OwnLookups = { repoOf: () => null, ownPrs: () => undefined };
     assert.deepEqual(findOwnPrs([ws("1", "/bench")], previous, failing, named), previous);
   });
+
+  it("skips a named repo a folder's lookup already covers", () => {
+    const asked: (string | undefined)[] = [];
+    const mine = (n: number) => own(n, { url: costa(n), repo: "/costa/.git" });
+    const look: OwnLookups = {
+      repoOf: (d) => (d === "/costa" ? "/costa/.git" : null),
+      ownPrs: (_d, _repo, name) => {
+        asked.push(name);
+        return { [costa(4)]: mine(4) };
+      },
+    };
+    const named = [{ name: "o/costa", directory: "/bench" }];
+    const found = findOwnPrs([ws("1", "/costa"), ws("2", "/bench")], {}, look, named);
+    assert.deepEqual(found, { [costa(4)]: mine(4) });
+    assert.deepEqual(asked, [undefined]);
+  });
+
+  it("drops a named repo's old entries when its folder's lookup answered, though the by-name one failed", () => {
+    const byName = own(1, { url: costa(1), repo: "/bench" });
+    const byFolder = own(2, { url: costa(2), repo: "/costa/.git" });
+    const look: OwnLookups = {
+      repoOf: (d) => (d === "/costa" ? "/costa/.git" : null),
+      ownPrs: (_d, _repo, name) => (name === undefined ? { [costa(2)]: byFolder } : undefined),
+    };
+    const named = [{ name: "o/costa", directory: "/bench" }];
+    const previous = { [costa(1)]: byName };
+    assert.deepEqual(findOwnPrs([ws("1", "/costa"), ws("2", "/bench")], previous, look, named), {
+      [costa(2)]: byFolder,
+    });
+  });
 });
 
 describe("the ownPrs map in state.json", () => {
