@@ -265,11 +265,18 @@ pub(super) fn build(session: &mut Session, data: &Data, view: &ViewModel) -> Pan
             (Vec::new(), Some(add), Some(filter_menu(session, &order)))
         }
     };
+    let lanes = lanes(session, data, view);
+    let loops_after = match shown {
+        PanelView::All => lanes.first().map(|l| l.key.clone()),
+        PanelView::Projects => None,
+    };
     Panel {
         view: shown,
         next: next_line(data, view),
         needs: needs(session, data, view),
-        lanes: lanes(session, data, view),
+        loops: session.ostinato.loops(now_epoch(data)),
+        loops_after,
+        lanes,
         projects,
         menu: session.menu_view(data),
         add,

@@ -230,7 +230,7 @@ fn gauge(label: &str, text: String, fraction: Option<f64>) -> Gauge {
 
 /// The attempt's time against the session cap, while one runs, and the
 /// day's spend against the daily cap.
-fn gauges(run: &RunState, now: f64) -> Vec<Gauge> {
+pub(super) fn gauges(run: &RunState, now: f64) -> Vec<Gauge> {
     let mut out = Vec::new();
     if let Some(a) = run.current.as_ref().filter(|a| a.ended.is_none()) {
         let took = (now - a.started).max(0.0);

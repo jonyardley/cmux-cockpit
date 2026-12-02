@@ -20,6 +20,7 @@ pub mod bound;
 pub mod card;
 pub mod cycle;
 pub mod line;
+pub mod loops;
 pub mod remote;
 pub mod run;
 pub mod wait;

@@ -757,5 +757,261 @@
     ],
     "no_project": "other",
     "no_project_chosen": false
-  }
+  },
+  "loops": [
+    {
+      "key": "example/app-two",
+      "project": "app-two",
+      "kind": "Asking",
+      "elapsed": "2h 18m",
+      "status": "1 parked, asking, 3 of 3 issues",
+      "status_ink": "clayText",
+      "card": {
+        "title": "Ostinato run ended",
+        "ended_at": 999280.0,
+        "title_ink": "text",
+        "dot": "clear",
+        "status": [],
+        "item": "",
+        "url": null,
+        "strip": null,
+        "gauges": [],
+        "chips": [
+          {
+            "text": "2 drafts",
+            "ink": "mergeText",
+            "face": "chipFace",
+            "edge": "chipEdge"
+          },
+          {
+            "text": "1 parked",
+            "ink": "clayText",
+            "face": "clayChipFace",
+            "edge": "clayChipEdge"
+          },
+          {
+            "text": "$41.80",
+            "ink": "secondary",
+            "face": "chipFace",
+            "edge": "chipEdge"
+          },
+          {
+            "text": "2h 18m",
+            "ink": "secondary",
+            "face": "chipFace",
+            "edge": "chipEdge"
+          }
+        ],
+        "rows": [
+          {
+            "item": "app-two#41",
+            "outcome": "draft app-two#57",
+            "ink": "metaText"
+          },
+          {
+            "item": "app-two#44",
+            "outcome": "draft app-two#58",
+            "ink": "metaText"
+          },
+          {
+            "item": "app-two#39",
+            "outcome": "parked, needs a decision",
+            "ink": "clayText"
+          }
+        ],
+        "question": "Should a shared note keep its old link after it moves folder?",
+        "question_face": "clayWash",
+        "error": "",
+        "error_ink": "clayText"
+      },
+      "issues": [
+        {
+          "item": "app-two#41",
+          "number": 41,
+          "stage": "Draft",
+          "attempt": 1,
+          "ink": "mergeText",
+          "url": null
+        },
+        {
+          "item": "app-two#44",
+          "number": 44,
+          "stage": "Draft",
+          "attempt": 1,
+          "ink": "mergeText",
+          "url": null
+        },
+        {
+          "item": "app-two#39",
+          "number": 39,
+          "stage": "Asking",
+          "attempt": 1,
+          "ink": "clayText",
+          "url": null
+        }
+      ],
+      "time": null,
+      "spend": {
+        "label": "Last 24h",
+        "text": "$41.80",
+        "fraction": null,
+        "fill": "secondary",
+        "track": "countBg",
+        "ink": "metaText"
+      },
+      "parks": [
+        {
+          "item": "app-two#39",
+          "reason": "needs a decision",
+          "question": "Should a shared note keep its old link after it moves folder?",
+          "copy": "osti answer --issue 39",
+          "waited": "13m",
+          "unannounced": true
+        }
+      ]
+    },
+    {
+      "key": "example/app-one",
+      "project": "app-one",
+      "kind": "Running",
+      "elapsed": "1h 30m",
+      "status": "running, 2 of 3 issues",
+      "status_ink": "blueText",
+      "card": {
+        "title": "Ostinato run, issue 2 of 3",
+        "ended_at": null,
+        "title_ink": "text",
+        "dot": "blue",
+        "status": [
+          {
+            "text": "Built",
+            "ink": "blueText"
+          },
+          {
+            "text": "12m ago",
+            "ink": "metaText"
+          }
+        ],
+        "item": "app-one#2806, attempt 1",
+        "url": "https://github.com/example/app-one/issues/2806",
+        "strip": {
+          "names": ["Brief", "Built", "Reviewed", "QA", "Draft"],
+          "done": 2,
+          "fill": "blue",
+          "track": "countBg",
+          "ink": "metaText"
+        },
+        "gauges": [
+          {
+            "label": "Attempt",
+            "text": "1h 12m of 3h",
+            "fraction": 0.4,
+            "fill": "secondary",
+            "track": "countBg",
+            "ink": "metaText"
+          },
+          {
+            "label": "Last 24h",
+            "text": "$41.20 of $150",
+            "fraction": 0.27466666666666667,
+            "fill": "secondary",
+            "track": "countBg",
+            "ink": "metaText"
+          }
+        ],
+        "chips": [],
+        "rows": [],
+        "question": "",
+        "question_face": "clayWash",
+        "error": "",
+        "error_ink": "clayText"
+      },
+      "issues": [
+        {
+          "item": "app-one#2804",
+          "number": 2804,
+          "stage": "Draft",
+          "attempt": 1,
+          "ink": "mergeText",
+          "url": "https://github.com/example/app-one/issues/2804"
+        },
+        {
+          "item": "app-one#2806",
+          "number": 2806,
+          "stage": "Built",
+          "attempt": 1,
+          "ink": "blueText",
+          "url": "https://github.com/example/app-one/issues/2806"
+        }
+      ],
+      "time": {
+        "label": "Attempt",
+        "text": "1h 12m of 3h",
+        "fraction": 0.4,
+        "fill": "secondary",
+        "track": "countBg",
+        "ink": "metaText"
+      },
+      "spend": {
+        "label": "Last 24h",
+        "text": "$41.20 of $150",
+        "fraction": 0.27466666666666667,
+        "fill": "secondary",
+        "track": "countBg",
+        "ink": "metaText"
+      },
+      "parks": []
+    },
+    {
+      "key": "example/app-three",
+      "project": "app-three",
+      "kind": "Ended",
+      "elapsed": "16m",
+      "status": "no end written, 1 of 1 issue",
+      "status_ink": "metaText",
+      "card": {
+        "title": "Ostinato run, no end written",
+        "ended_at": null,
+        "title_ink": "faint",
+        "dot": "faint",
+        "status": [
+          {
+            "text": "Last line 3h 20m ago",
+            "ink": "metaText"
+          }
+        ],
+        "item": "",
+        "url": null,
+        "strip": null,
+        "gauges": [],
+        "chips": [],
+        "rows": [],
+        "question": "",
+        "question_face": "clayWash",
+        "error": "Ostinato record unreadable at line 4",
+        "error_ink": "clayText"
+      },
+      "issues": [
+        {
+          "item": "app-three#7",
+          "number": 7,
+          "stage": "No end written",
+          "attempt": 1,
+          "ink": "faint",
+          "url": null
+        }
+      ],
+      "time": null,
+      "spend": {
+        "label": "Last 24h",
+        "text": "$0.00",
+        "fraction": null,
+        "fill": "secondary",
+        "track": "countBg",
+        "ink": "metaText"
+      },
+      "parks": []
+    }
+  ],
+  "loops_after": "main"
 }

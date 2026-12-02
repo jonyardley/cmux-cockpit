@@ -26,6 +26,7 @@ pub use editor::{EditorView, Field};
 pub use crate::lanes::{Density, LaneKey, Lanes};
 pub use crate::menu::{MenuAction, MenuItem, MenuTarget, MenuView};
 pub use crate::ostinato::card::{Gauge, RunCard, RunChip, RunRow, Strip};
+pub use crate::ostinato::loops::{LoopIssue, LoopKind, LoopPark, LoopRow};
 pub use crate::projects::PROJECT_COLORS;
 pub use crate::text::whole_words;
 pub use crate::theme::{Token, parse_hex};
@@ -646,6 +647,13 @@ pub struct Panel {
     /// The project filter's menu while All is on; None in Projects, which
     /// it never filters.
     pub filter: Option<FilterMenu>,
+    /// The Loops section (issue #453): every Ostinato loop running,
+    /// asking, or ended in the last 12 hours, across projects, asking
+    /// first. Empty draws no section.
+    pub loops: Vec<LoopRow>,
+    /// The lane the All view draws the Loops section after: the first
+    /// lane's key. None in Projects, which draws no section.
+    pub loops_after: Option<LaneKey>,
     /// Every lane's key and name as configured, in display order with
     /// Unsorted last: the pane's lane picker. The sidebar picks from its
     /// card menu instead, so this is never sent.
