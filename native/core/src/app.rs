@@ -836,8 +836,8 @@ impl App for Cockpit {
             }
             Event::State(saved) => {
                 let s = &mut model.session;
-                s.pr_poll.file_read(&saved.prs, model.data.as_ref());
                 s.pr_poll.origins_read(&saved.pr_origins);
+                s.pr_poll.file_read(&saved.prs, model.data.as_ref());
                 s.reseed(*saved);
                 model.running_saves.file_read();
                 model.quiet_saves.file_read();
