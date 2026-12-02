@@ -72,7 +72,7 @@ func snapshotCards(_ text: String) -> [[String]] {
             current = nil
         }
         if tokens.contains(Words.laneMark) && !isCard {
-            inLoops = tokens.contains("LOOPS")
+            inLoops = tokens.count == 3 && tokens[0] == Words.laneMark && tokens[1] == "LOOPS"
         }
         if !inLanes {
             inLanes = tokens.contains(Words.laneMark) && !isCard

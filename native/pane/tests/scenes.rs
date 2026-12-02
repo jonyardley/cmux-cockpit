@@ -1672,3 +1672,52 @@ fn a_loop_issue_past_its_first_attempt_says_which() {
     let screen = draw(&mut pane, &mut term);
     assert!(screen.contains(&again), "{screen}");
 }
+
+#[test]
+fn a_drop_just_under_the_last_lane_still_ends_it_with_the_section_below() {
+    let mut pane = pane_for("ostinato");
+    let mut model = pane.model().clone();
+    let Some(last) = model.lanes.last().map(|l| l.key.clone()) else {
+        panic!("the ostinato scene has lanes");
+    };
+    model.loops_after = Some(last.clone());
+    pane.set_view_model(model);
+    let mut term = terminal(80);
+    draw(&mut pane, &mut term);
+    let buffer = term.backend().buffer().clone();
+    let card = id_of(&pane, "app one main");
+    let from = row_of(&buffer, "app one main");
+    let under = row_of(&buffer, "LOOPS") - 1;
+    assert!(
+        under > row_of(&buffer, "UNSORTED"),
+        "the section follows the last lane"
+    );
+
+    pane.handle_event(&mouse(MouseEventKind::Down(MouseButton::Left), from));
+    assert_eq!(
+        pane.handle_event(&mouse(MouseEventKind::Up(MouseButton::Left), under)),
+        move_card(&card, last, None),
+        "the blank line under the last lane is still its end"
+    );
+}
+
+#[test]
+fn a_narrow_pane_keeps_the_loops_name_project_figures_and_whole_answer_line() {
+    let mut pane = pane_for("ostinato");
+    let mut term = terminal(24);
+    let screen = draw(&mut pane, &mut term);
+    assert!(screen.contains("■ LOOPS"), "{screen}");
+    assert!(screen.contains("● app-two"), "{screen}");
+    assert!(screen.contains("$41.80"), "{screen}");
+    let answer: Vec<&str> = screen
+        .lines()
+        .skip_while(|l| !l.contains("osti answer"))
+        .take(2)
+        .flat_map(str::split_whitespace)
+        .collect();
+    assert_eq!(
+        answer,
+        ["osti", "answer", "--issue", "39"],
+        "the answer line wraps, never cut:\n{screen}"
+    );
+}

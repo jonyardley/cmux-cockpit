@@ -143,9 +143,15 @@ fn all(shown: Shown<'_>, inner: usize, height: usize) -> (Vec<Line<'static>>, Ve
         let at = loops_at(&lanes.spots, shown.model.loops_after.as_ref());
         let added = section.len();
         let mut marks = vec![Spot::Blank; added];
-        if let Some(end) = lanes.spots.get_mut(at) {
-            marks[0] = std::mem::replace(end, Spot::Blank);
-        }
+        marks[0] = match lanes.spots.get_mut(at) {
+            Some(end) => std::mem::replace(end, Spot::Blank),
+            None if at > 0 => shown
+                .model
+                .loops_after
+                .clone()
+                .map_or(Spot::Blank, Spot::End),
+            None => Spot::Blank,
+        };
         lanes.lines.splice(at..at, section);
         lanes.spots.splice(at..at, marks);
         lanes.focus = lanes.focus.map(|r| {

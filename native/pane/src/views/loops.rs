@@ -18,7 +18,8 @@ use cockpit_core::panel::{Gauge, PillColors, Token};
 pub(super) const LOOPS_LABEL: &str = "LOOPS";
 /// Under a park the loop could not post on its issue.
 pub(super) const NOT_TOLD: &str = "owner not told";
-/// A park's item and reason keep at least this many cells before its wait.
+/// A park's item and reason, or a loop's project, keep at least this many
+/// cells before the time on their right.
 const MIN_HEAD: usize = 10;
 /// Before each line under a loop's title: the card lead's indent.
 const BODY_LEAD: usize = CARD_LEAD;
@@ -41,14 +42,16 @@ pub fn lines(rows: &[LoopRow], inner: usize) -> Vec<Line<'static>> {
     out
 }
 
-/// The header: no fold mark, the lane mark, the name and the count.
+/// The header: no fold mark, the lane mark, the name and the count; a
+/// tight pane shortens the name and then drops the count.
 fn header(count: usize, inner: usize) -> Line<'static> {
+    let lead = 2 + width(LANE_MARK) + 1;
     let left = vec![
         Span::raw("  "),
         Span::styled(LANE_MARK, theme::ink(Token::Faint)),
         Span::raw(" "),
         Span::styled(
-            LOOPS_LABEL,
+            fit(LOOPS_LABEL, inner.saturating_sub(lead)),
             theme::plain(theme::SECONDARY).add_modifier(Modifier::BOLD),
         ),
         Span::raw(" "),
@@ -82,7 +85,7 @@ fn one(row: &LoopRow, inner: usize) -> Vec<Line<'static>> {
 fn title(row: &LoopRow, inner: usize) -> Line<'static> {
     let lead = "  ";
     let fixed = width(lead) + width(DOT) + 1;
-    let elapsed = fit(&row.elapsed, inner.saturating_sub(fixed + 1));
+    let elapsed = fit(&row.elapsed, inner.saturating_sub(fixed + MIN_HEAD + 1));
     let gap = usize::from(!elapsed.is_empty());
     let name_room = inner.saturating_sub(fixed + width(&elapsed) + gap);
     let left = vec![
@@ -118,16 +121,18 @@ fn issue_spans(issue: &LoopIssue, room: usize) -> Vec<Span<'static>> {
     ]
 }
 
-/// "Attempt 1h 12m of 3h": the label quiet, the figure in its ink.
+/// "Attempt 1h 12m of 3h": the label quiet, the figure in its ink; a
+/// tight pane shortens the label before the figure.
 fn gauge_spans(gauge: &Gauge, room: usize) -> Vec<Span<'static>> {
-    let label = fit(&gauge.label, room);
-    let gap = usize::from(!label.is_empty());
-    let text = fit(&gauge.text, room.saturating_sub(width(&label) + gap));
-    let mut out = vec![Span::styled(label, theme::ink(Token::MetaText))];
-    if !text.is_empty() {
+    let text = fit(&gauge.text, room);
+    let gap = usize::from(!text.is_empty());
+    let label = fit(&gauge.label, room.saturating_sub(width(&text) + gap));
+    let mut out = Vec::new();
+    if !label.is_empty() {
+        out.push(Span::styled(label, theme::ink(Token::MetaText)));
         out.push(Span::raw(" "));
-        out.push(Span::styled(text, theme::ink(gauge.ink)));
     }
+    out.push(Span::styled(text, theme::ink(gauge.ink)));
     out
 }
 
@@ -152,10 +157,10 @@ fn park_lines(park: &LoopPark, room: usize) -> Vec<Line<'static>> {
         out.push(body(vec![Span::styled(fit(NOT_TOLD, room), ask)]));
     }
     if let Some(copy) = &park.copy {
-        out.push(body(vec![Span::styled(
-            fit(copy, room),
-            theme::ink(Token::BlueText),
-        )]));
+        let words = copy.split_whitespace().count();
+        for line in wrap(copy, room, words) {
+            out.push(body(vec![Span::styled(line, theme::ink(Token::BlueText))]));
+        }
     }
     out
 }
