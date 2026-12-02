@@ -388,12 +388,6 @@
               },
               {
                 "Item": {
-                  "label": "Copy session ID",
-                  "action": "CopySessionId"
-                }
-              },
-              {
-                "Item": {
                   "label": "Dismiss needs you",
                   "action": "ToggleNeeds"
                 }
@@ -525,12 +519,6 @@
               },
               {
                 "Item": {
-                  "label": "Copy session ID",
-                  "action": "CopySessionId"
-                }
-              },
-              {
-                "Item": {
                   "label": "Dismiss needs you",
                   "action": "ToggleNeeds"
                 }
@@ -658,12 +646,6 @@
                 "Item": {
                   "label": "Copy branch",
                   "action": "CopyBranch"
-                }
-              },
-              {
-                "Item": {
-                  "label": "Copy session ID",
-                  "action": "CopySessionId"
                 }
               },
               {
@@ -993,12 +975,6 @@
             "Item": {
               "label": "Copy branch",
               "action": "CopyBranch"
-            }
-          },
-          {
-            "Item": {
-              "label": "Copy session ID",
-              "action": "CopySessionId"
             }
           },
           {
@@ -1336,12 +1312,6 @@
           },
           {
             "Item": {
-              "label": "Copy session ID",
-              "action": "CopySessionId"
-            }
-          },
-          {
-            "Item": {
               "label": "Dismiss needs you",
               "action": "ToggleNeeds"
             }
@@ -1498,12 +1468,6 @@
             "Item": {
               "label": "Copy branch",
               "action": "CopyBranch"
-            }
-          },
-          {
-            "Item": {
-              "label": "Copy session ID",
-              "action": "CopySessionId"
             }
           },
           {

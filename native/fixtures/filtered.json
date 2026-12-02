@@ -242,12 +242,6 @@
               },
               {
                 "Item": {
-                  "label": "Copy session ID",
-                  "action": "CopySessionId"
-                }
-              },
-              {
-                "Item": {
                   "label": "Dismiss needs you",
                   "action": "ToggleNeeds"
                 }

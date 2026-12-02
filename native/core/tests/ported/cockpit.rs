@@ -1021,7 +1021,7 @@ mod card_menu {
     }
 
     #[test]
-    fn offers_no_project_items_with_or_without_an_override() {
+    fn offers_only_clearing_a_project_override_and_only_while_one_is_set() {
         let (mut s, data, _) = setup();
         let first = example_projects()[0].clone();
         s.move_to_project(Some(by_id(&data, "a")), first.id());
@@ -1029,10 +1029,11 @@ mod card_menu {
             let menu = card_menu(&mut s, &data, Some(by_id(&data, "a")));
             assert!(
                 !menu.iter().any(|m| m.contains("Project:")
-                    || m.contains("project override")
+                    || m.contains("No project override")
                     || m.contains("New project")),
                 "{menu:?}"
             );
+            assert_eq!(has(&menu, "button:Clear project override"), set, "{menu:?}");
             if set {
                 s.clear_project_override(Some(by_id(&data, "a")));
             }

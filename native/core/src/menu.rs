@@ -130,6 +130,15 @@ impl Session {
             MenuItem::item(label, MenuAction::Lane(l.key.clone()))
         }));
         items.push(MenuItem::Divider);
+        // The project items left the card, so this is the only way back
+        // from a Move to project saved before they did.
+        if self.has_project_override(w) {
+            items.push(MenuItem::item(
+                "Clear project override",
+                MenuAction::ClearProjectOverride,
+            ));
+            items.push(MenuItem::Divider);
+        }
         let pinned = w.is_some_and(Workspace::is_pinned);
         items.push(MenuItem::item(
             if pinned { "Unpin" } else { "Pin" },
@@ -321,12 +330,15 @@ impl Session {
     }
 
     /// The Claude session id of the agent the card speaks for. A stand-in
-    /// for a CI wait or a park has a made-up id, so it has none.
+    /// for a CI wait or a park has a made-up id, and so does an agent the
+    /// runner saw before Claude Code named its session ("pid:" and its
+    /// pid, runner/src/join.rs), so neither has one. The runner marks
+    /// every agent it reports "claude", so no kind means not Claude Code.
     fn session_id_of(&mut self, w: Option<&Workspace>) -> Option<String> {
         self.agent_of(w)
-            .filter(|a| !a.stand_in)
+            .filter(|a| !a.stand_in && a.kind.as_deref() == Some("claude"))
             .map(|a| a.id)
-            .filter(|id| !id.is_empty())
+            .filter(|id| !id.is_empty() && !id.starts_with("pid:"))
     }
 
     /// A cmux workspace action (pin, unpin, mark_read) on the card.
@@ -372,7 +384,7 @@ mod tests {
                 { "id": "anchor-main", "title": "Main activity", "group": "g-main" },
                 { "id": "a", "group": "g-main", "directory": "/x/dev/app", "branch": "feat",
                   "pr": { "number": 7, "status": "open", "url": "https://example.com/pr/7" },
-                  "agents": [{ "id": "sess-1", "status": "thinking" }] },
+                  "agents": [{ "id": "sess-1", "kind": "claude", "status": "thinking" }] },
                 { "id": "anchor-parked", "title": "Parked", "group": "g-parked" },
                 { "id": "p", "group": "g-parked", "pinned": true },
             ],
@@ -416,6 +428,50 @@ mod tests {
                 "Dismiss needs you",
             ]
         );
+    }
+
+    #[test]
+    fn offers_to_clear_a_saved_project_override_and_nothing_without_one() {
+        let (mut s, d) = (session(), data());
+        let words = |s: &mut Session| {
+            let items = s.card_menu(&d, d.ws_by_id("p"));
+            labels(&items)
+                .iter()
+                .map(|w| w.to_string())
+                .collect::<Vec<_>>()
+        };
+        assert!(!words(&mut s).iter().any(|w| w.contains("project override")));
+        s.move_to_project(d.ws_by_id("p"), "/dev/app");
+        let with = words(&mut s);
+        assert_eq!(
+            &with[6..=10],
+            ["Lane: Unsorted", "", "Clear project override", "", "Unpin"]
+        );
+        open_card(&mut s, &d, "p");
+        s.menu(&d, MenuEvent::Pick(MenuAction::ClearProjectOverride));
+        assert!(!s.has_project_override(d.ws_by_id("p")));
+        assert!(!words(&mut s).iter().any(|w| w.contains("project override")));
+    }
+
+    #[test]
+    fn offers_copy_session_id_only_for_a_named_claude_code_session() {
+        for agent in [
+            serde_json::json!({ "id": "sess-2", "kind": "codex", "status": "thinking" }),
+            serde_json::json!({ "id": "sess-2", "status": "thinking" }),
+            serde_json::json!({ "id": "pid:42", "kind": "claude", "status": "thinking" }),
+        ] {
+            let d: Data = serde_json::from_value(serde_json::json!({
+                "epoch": 1000.0,
+                "workspaces": [{ "id": "c", "agents": [agent] }],
+            }))
+            .unwrap();
+            let mut s = session();
+            let items = s.card_menu(&d, d.ws_by_id("c"));
+            assert!(!labels(&items).contains(&"Copy session ID"), "{agent}");
+            open_card(&mut s, &d, "c");
+            s.menu(&d, MenuEvent::Pick(MenuAction::CopySessionId));
+            assert!(s.outbox().is_empty(), "{agent}");
+        }
     }
 
     #[test]
@@ -628,7 +684,7 @@ mod tests {
             "workspaces": [
                 { "id": "a", "branch": "",
                   "pr": { "number": 7, "status": "open", "url": "file:///x" },
-                  "agents": [{ "id": "", "status": "thinking" }] },
+                  "agents": [{ "id": "", "kind": "claude", "status": "thinking" }] },
             ],
         }))
         .unwrap();

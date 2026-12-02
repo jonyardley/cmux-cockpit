@@ -136,7 +136,7 @@ check(sent().isEmpty, "with no cmux call of its own, since the SDK made it")
 
 var copied: [String] = []
 SidebarCore.copy = { copied.append($0); return true }
-for (action, looks) in [(MenuAction.copyPrLink, "https://"), (.copyBranch, "")] {
+for (action, looks) in [(MenuAction.copyPrLink, "https://"), (.copyBranch, ""), (.copySessionId, "a5")] {
     guard let id = cardOffering(action) else {
         check(false, "a card offers \(action)")
         continue
