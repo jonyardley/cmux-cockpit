@@ -5,6 +5,7 @@
 mod editor;
 mod keys;
 mod lanes;
+mod loops;
 mod menu;
 mod needs;
 mod parts;
@@ -21,7 +22,7 @@ use crate::editor::Field;
 use crate::model::{KEYS, KEYS_TITLE, PICK_TITLE, PaneModel, PaneView, pick_rows};
 use crate::placing::{Place, Spot};
 use crate::theme;
-use cockpit_core::panel::MenuView;
+use cockpit_core::panel::{LaneKey, MenuView};
 
 /// The fixed lines above the body: the view switch and Next.
 const TOP_LINES: u16 = 2;
@@ -136,7 +137,31 @@ fn all(shown: Shown<'_>, inner: usize, height: usize) -> (Vec<Line<'static>>, Ve
     let mut body = needs_lines(shown, inner);
     let mut spots: Vec<Spot> = vec![Spot::Blank; body.len()];
     let lead = body.len();
-    let lanes = lanes::lines(&shown.model.lanes, inner, shown.cursor, shown.drop);
+    let mut lanes = lanes::lines(&shown.model.lanes, inner, shown.cursor, shown.drop);
+    let section = loops::lines(&shown.model.loops, inner);
+    if !section.is_empty() {
+        let at = loops_at(&lanes.spots, shown.model.loops_after.as_ref());
+        let added = section.len();
+        let mut marks = vec![Spot::Blank; added];
+        marks[0] = match lanes.spots.get_mut(at) {
+            Some(end) => std::mem::replace(end, Spot::Blank),
+            None if at > 0 => shown
+                .model
+                .loops_after
+                .clone()
+                .map_or(Spot::Blank, Spot::End),
+            None => Spot::Blank,
+        };
+        lanes.lines.splice(at..at, section);
+        lanes.spots.splice(at..at, marks);
+        lanes.focus = lanes.focus.map(|r| {
+            if r.start >= at {
+                r.start + added..r.end + added
+            } else {
+                r
+            }
+        });
+    }
     let focus = lanes.focus.map(|r| r.start + lead..r.end + lead);
     body.extend(lanes.lines);
     spots.extend(lanes.spots);
@@ -148,6 +173,21 @@ fn all(shown: Shown<'_>, inner: usize, height: usize) -> (Vec<Line<'static>>, Ve
         height,
     });
     (body, spots, scroll)
+}
+
+/// The lanes' line the Loops section goes before: the gap that ends the
+/// lane it follows, else the lanes' end when that lane is last, else the
+/// top when it follows no lane on screen.
+fn loops_at(spots: &[Spot], after: Option<&LaneKey>) -> usize {
+    let Some(after) = after else { return 0 };
+    let Some(head) = spots.iter().position(|s| *s == Spot::Header(after.clone())) else {
+        return 0;
+    };
+    spots
+        .iter()
+        .skip(head + 1)
+        .position(|s| matches!(s, Spot::Header(_)))
+        .map_or(spots.len(), |next| head + next)
 }
 
 /// What heads either view's body: a blank line then the Needs you line,

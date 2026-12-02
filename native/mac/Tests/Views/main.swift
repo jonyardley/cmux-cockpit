@@ -60,6 +60,7 @@ func snapshotCards(_ text: String) -> [[String]] {
     let marks: Set<String> = ["●", "○"]
     var cards: [[String]] = []
     var inLanes = false
+    var inLoops = false
     var current: [String]?
     for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
         let line = String(raw.map { $0 == waitingBar ? " " : $0 })
@@ -70,10 +71,14 @@ func snapshotCards(_ text: String) -> [[String]] {
             cards.append(c)
             current = nil
         }
+        if tokens.contains(Words.laneMark) && !isCard {
+            inLoops = tokens.count == 3 && tokens[0] == Words.laneMark && tokens[1] == "LOOPS"
+        }
         if !inLanes {
             inLanes = tokens.contains(Words.laneMark) && !isCard
             continue
         }
+        if inLoops { continue }
         if isCard {
             current = Array(tokens.dropFirst())
         } else if isMore {
