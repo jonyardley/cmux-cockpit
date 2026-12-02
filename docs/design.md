@@ -1032,8 +1032,11 @@ ended in the last 12 hours, asking first. The core builds the rows and
 says which lane the section follows, the first lane
 (`native/core/src/ostinato/loops.rs`, `Panel.loops_after`); with none
 named, or one the panel does not draw, it goes at the top
-(`Model/LoopText.swift`). It takes no drop, so a card dragged across it
-lands in the lane above or below. Where: `Views/LoopsView.swift`.
+(`Model/LoopText.swift`). It draws inside the lane it follows, under
+that lane's rows, so the lanes' drop areas still meet: a card let go
+over it lands at the end of that lane. The project filter leaves it
+whole, as a loop is a record's repo, not one of the table's projects.
+Where: `Views/LoopsView.swift`, placed by `Views/LaneView.swift`.
 
 - **Heading:** set as a [lane header](#lane-header), with empty chevron
   and marker slots so "LOOPS" lines up with the lane names, and a

@@ -208,6 +208,9 @@ struct LaneView: View {
     let lane: Lane
     /// The lane's top in the lanes' space, for the floating card.
     var top: CGFloat = 0
+    /// The Loops section, drawn under this lane's rows and inside its
+    /// drop area so the lanes still meet (docs/design.md#loops-section).
+    var loops: [LoopRow] = []
     private let drag = DragState.shared
     @State private var frames: [String: CGRect] = [:]
 
@@ -223,6 +226,7 @@ struct LaneView: View {
                     .liftable(row, in: lane.key, state: drag, frame: frames[row.id], folded: room.folded)
                     .reportsFrame(row.id, in: space)
             }
+            if !loops.isEmpty { LoopsSection(loops: loops) }
         }
         .animation(.easeOut(duration: Self.slide), value: room)
         .coordinateSpace(name: space)

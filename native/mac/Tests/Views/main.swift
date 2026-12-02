@@ -982,7 +982,12 @@ if let panel = load("ostinato") {
     check(LoopText.pill(panel.loops) == PillColors(bg: .clayCount, fg: .clayText), "a loop asking tints the count clay")
     let calm = panel.loops.filter { $0.kind != .asking }
     check(LoopText.pill(calm) == PillColors(bg: .blueCount, fg: .blueText), "one running tints it blue")
-    check(LoopText.pill(calm.filter { $0.kind == .ended }) == PillColors(bg: .countBg, fg: .metaText), "only ended leaves it grey")
+    let ended = panel.loops.prefix(1).map { row -> LoopRow in
+        var row = row
+        row.kind = .ended
+        return row
+    }
+    check(ended.count == 1 && LoopText.pill(ended) == PillColors(bg: .countBg, fg: .metaText), "only ended leaves it grey")
     if let asking = panel.loops.first(where: { $0.kind == .asking }), let park = asking.parks.first {
         let words = LoopText.words(asking)
         check(words.first == asking.project && words.contains(asking.status), "a loop's card opens with its project and status")

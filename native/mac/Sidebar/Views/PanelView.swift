@@ -19,8 +19,10 @@ struct AllView: View {
                 let spot = LoopText.spot(panel)
                 if spot == .top { LoopsSection(loops: panel.loops) }
                 ForEach(panel.lanes, id: \.key) { lane in
-                    LaneView(lane: lane, top: tops[String(describing: lane.key)] ?? 0)
-                    if spot == .after(lane.key) { LoopsSection(loops: panel.loops) }
+                    LaneView(
+                        lane: lane, top: tops[String(describing: lane.key)] ?? 0,
+                        loops: spot == .after(lane.key) ? panel.loops : []
+                    )
                 }
             }
             .coordinateSpace(name: FloatingCard.space)

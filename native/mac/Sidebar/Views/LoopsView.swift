@@ -1,24 +1,16 @@
 import SwiftUI
 
-// The All view's Loops section (docs/design.md#loops-section): a heading
-// like a lane's, then a card per Ostinato loop. The core says every word
-// and token (native/core/src/ostinato/loops.rs); LoopText adds the few
-// the views write.
+// MARK: Loops section (docs/design.md#loops-section)
 
-/// The section's sizes (docs/design.md#loops-section).
 private enum LoopLook {
-    /// Between a card's lines, and inside a card.
     static let column: CGFloat = 5
     static let pad: CGFloat = 10
-    /// An issue row's dot, and the gap between issue rows.
     static let dot: CGFloat = 6
     static let rowGap: CGFloat = 3
-    /// Inside the question's face and the copy line's.
     static let wellPadH: CGFloat = 7
     static let wellPadV: CGFloat = 5
 }
 
-/// The heading, then the loops' cards, `cardGap` apart.
 struct LoopsSection: View {
     let loops: [LoopRow]
 
@@ -30,9 +22,6 @@ struct LoopsSection: View {
     }
 }
 
-/// LOOPS in tracked capitals with its count, set as a lane header is,
-/// with empty chevron and marker slots so the name lines up with the
-/// lanes'. It folds nothing and takes no drop.
 private struct LoopsHeader: View {
     let count: Int
     let colors: PillColors
@@ -57,9 +46,6 @@ private struct LoopsHeader: View {
     }
 }
 
-/// One loop: the project and how long it has gone, its status, a row
-/// per issue, its gauges, each waiting park and a broken line's notice,
-/// on a card's face and hairline.
 private struct LoopCard: View {
     let row: LoopRow
 
@@ -87,7 +73,7 @@ private struct LoopCard: View {
                 }
             }
             GaugeGrid(gauges: [row.time, row.spend].compactMap { $0 })
-            ForEach(Array(row.parks.enumerated()), id: \.offset) { _, park in
+            ForEach(row.parks, id: \.self) { park in
                 ParkView(park: park, face: row.card.questionFace)
             }
             if !row.card.error.isEmpty {
@@ -104,8 +90,6 @@ private struct LoopCard: View {
     }
 }
 
-/// An issue: a dot and its number in `text`, its stage at the right in
-/// the issue's ink; a click opens the issue when the record gives one.
 private struct IssueRow: View {
     let issue: LoopIssue
     @Environment(\.openURL) private var openURL
@@ -126,11 +110,8 @@ private struct IssueRow: View {
     }
 }
 
-/// A waiting park: what it waits on and for how long, the warning when
-/// the loop could not tell the owner, the whole question, and the line
-/// that answers it with a button that copies it. The copy goes straight
-/// to the pasteboard: the core has no event for it, and the line is the
-/// core's, never built here.
+// Copy goes straight to the pasteboard: the core has no event for a
+// park's line (#453), and the line is the core's, never built here.
 private struct ParkView: View {
     let park: LoopPark
     let face: Token
