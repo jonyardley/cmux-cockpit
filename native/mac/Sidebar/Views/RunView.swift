@@ -42,7 +42,7 @@ struct RunSection: View {
             if !run.status.isEmpty { status }
             if !run.item.isEmpty { RunItem(text: run.item, url: run.url) }
             if let strip = run.strip { StripView(strip: strip) }
-            if !run.gauges.isEmpty { gauges }
+            if !run.gauges.isEmpty { GaugeGrid(gauges: run.gauges) }
             if !run.chips.isEmpty { chips }
             if !run.rows.isEmpty { rows }
             if !run.question.isEmpty {
@@ -80,25 +80,6 @@ struct RunSection: View {
         }
     }
 
-    private var gauges: some View {
-        Grid(alignment: .leading, horizontalSpacing: RunLook.gaugeGap, verticalSpacing: RunLook.gaugeRow) {
-            ForEach(Array(run.gauges.enumerated()), id: \.offset) { _, gauge in
-                GridRow {
-                    Text(gauge.label)
-                    if let fraction = gauge.fraction {
-                        Bar(fraction: fraction, fill: gauge.fill, track: gauge.track)
-                    } else {
-                        Color.clear.frame(height: RunLook.bar)
-                    }
-                    Text(gauge.text).monospacedDigit().gridColumnAlignment(.trailing)
-                }
-                .font(.system(size: Metrics.Font.meta))
-                .foregroundStyle(Color(gauge.ink))
-                .lineLimit(1)
-            }
-        }
-    }
-
     private var chips: some View {
         HStack(spacing: ChipLook.gap) {
             ForEach(Array(run.chips.enumerated()), id: \.offset) { _, chip in
@@ -122,6 +103,29 @@ struct RunSection: View {
                     Text(row.outcome).foregroundStyle(Color(row.ink)).lineLimit(1).truncationMode(.middle)
                 }
                 .font(.system(size: Metrics.Font.meta))
+            }
+        }
+    }
+}
+
+struct GaugeGrid: View {
+    let gauges: [Gauge]
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: RunLook.gaugeGap, verticalSpacing: RunLook.gaugeRow) {
+            ForEach(Array(gauges.enumerated()), id: \.offset) { _, gauge in
+                GridRow {
+                    Text(gauge.label)
+                    if let fraction = gauge.fraction {
+                        Bar(fraction: fraction, fill: gauge.fill, track: gauge.track)
+                    } else {
+                        Color.clear.frame(height: RunLook.bar)
+                    }
+                    Text(gauge.text).monospacedDigit().gridColumnAlignment(.trailing)
+                }
+                .font(.system(size: Metrics.Font.meta))
+                .foregroundStyle(Color(gauge.ink))
+                .lineLimit(1)
             }
         }
     }

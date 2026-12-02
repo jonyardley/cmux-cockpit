@@ -25,6 +25,7 @@ private let width: CGFloat = 280
 #Preview("ostinato, dark") {
     SidebarView(showing: fixture("ostinato")).frame(width: width, height: 900).preferredColorScheme(.dark)
 }
+#Preview("ostinato, narrow") { SidebarView(showing: fixture("ostinato")).frame(width: 200, height: 900) }
 #Preview("card-menu") { SidebarView(showing: fixture("card-menu")).frame(width: width, height: 900) }
 #Preview("projects") { SidebarView(showing: fixture("projects")).frame(width: width, height: 400) }
 #Preview("editor") { SidebarView(showing: fixture("editor")).frame(width: width, height: 400) }

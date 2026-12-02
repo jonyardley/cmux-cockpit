@@ -68,4 +68,11 @@ enum Words {
     static let only = "only"
     static let showEverything = "Show every project"
     static let of = "of"
+    // MARK: Loops section (docs/design.md#loops-section)
+    static let loops = "Loops"
+    static let copy = "Copy"
+    static let copied = "Copied"
+    static let ownerNotTold = "Owner not told on the issue"
+    static let attempt = "attempt"
+    static let waitingFor = "waiting"
 }
