@@ -106,6 +106,14 @@ pub fn gh_args(branch: &str) -> Vec<String> {
     args.map(str::to_string).to_vec()
 }
 
+/// The arguments for `gh`, run anywhere, that read the PR at `url`: the
+/// ask for a workspace whose folder is not its repo's (pr_poll.rs, origins).
+pub fn view_args(url: &str) -> Vec<String> {
+    ["pr", "view", url, "--json", PR_FIELDS]
+        .map(str::to_string)
+        .to_vec()
+}
+
 /// One finished command, or one that never started (`missing`) or was
 /// killed (no status).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -120,8 +128,10 @@ pub struct Ran {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Branch {
     On(String),
-    /// A detached HEAD, or not a repo.
+    /// A detached HEAD.
     None,
+    /// Not a repo.
+    NotRepo,
     /// git failed or was killed, so nothing can be said.
     Unknown,
 }
@@ -134,7 +144,7 @@ pub fn branch_from_git(r: &Ran) -> Branch {
             "" => Branch::None,
             b => Branch::On(b.to_string()),
         },
-        Some(_) if r.stderr.contains("not a git repository") => Branch::None,
+        Some(_) if r.stderr.contains("not a git repository") => Branch::NotRepo,
         Some(_) => Branch::Unknown,
     }
 }
@@ -177,6 +187,7 @@ pub fn answer(
     let branch = match branch_from_git(git) {
         Branch::On(b) => b,
         Branch::None => return PollAnswer::NoBranch,
+        Branch::NotRepo => return PollAnswer::NotRepo,
         Branch::Unknown => return PollAnswer::GitFailed,
     };
     let on_default = match default_from_git(&default()) {
@@ -197,6 +208,25 @@ pub fn answer(
         None => PollAnswer::Failed {
             branch,
             why: GhFailure::Unreadable,
+        },
+    }
+}
+
+/// The whole answer for an ask by URL, from `view_args`' run: the PR gh
+/// shows, under its own branch.
+pub fn answer_url(gh: &Ran) -> PollAnswer {
+    let read = gh_outcome(gh).and_then(|()| {
+        let v: Value = serde_json::from_str(&gh.stdout).map_err(|_| GhFailure::Unreadable)?;
+        listed(&v).ok_or(GhFailure::Unreadable)
+    });
+    match read {
+        Ok(l) => PollAnswer::Answered {
+            branch: l.pr.branch.clone(),
+            pr: Some(l.pr),
+        },
+        Err(why) => PollAnswer::Failed {
+            branch: String::new(),
+            why,
         },
     }
 }
@@ -494,7 +524,7 @@ mod tests {
         );
         assert_eq!(branch_from_git(&ran(Some(0), "\n", "")), Branch::None);
         let not_repo = ran(Some(128), "", "fatal: not a git repository");
-        assert_eq!(branch_from_git(&not_repo), Branch::None);
+        assert_eq!(branch_from_git(&not_repo), Branch::NotRepo);
         assert_eq!(branch_from_git(&ran(Some(1), "", "boom")), Branch::Unknown);
         assert_eq!(branch_from_git(&ran(None, "", "")), Branch::Unknown);
     }
@@ -662,6 +692,36 @@ mod tests {
             answer(&ran(None, "", ""), unasked, never),
             PollAnswer::GitFailed
         );
+    }
+
+    #[test]
+    fn an_ask_by_url_reads_the_one_pr_gh_shows() {
+        assert_eq!(
+            view_args("https://github.com/o/r/pull/9").join(" "),
+            format!("pr view https://github.com/o/r/pull/9 --json {PR_FIELDS}")
+        );
+        let one = r#"{"number": 9, "state": "OPEN", "url": "u", "headRefName": "costa-x", "title": "Speed"}"#;
+        let asked = answer_url(&ran(Some(0), one, ""));
+        assert!(matches!(
+            asked,
+            PollAnswer::Answered { ref branch, pr: Some(ref p) }
+                if branch == "costa-x" && p.number == 9.0 && p.title.as_deref() == Some("Speed")
+        ));
+        let failed = |why| PollAnswer::Failed {
+            branch: String::new(),
+            why,
+        };
+        assert_eq!(
+            answer_url(&ran(Some(0), "[]", "")),
+            failed(GhFailure::Unreadable)
+        );
+        assert_eq!(
+            answer_url(&ran(Some(1), "", "HTTP 404: Not Found")),
+            failed(GhFailure::Repo)
+        );
+        let not_repo = ran(Some(128), "", "fatal: not a git repository");
+        let never = |_: &str| -> Ran { unreachable!("gh is not asked outside a repo") };
+        assert_eq!(answer(&not_repo, Ran::default, never), PollAnswer::NotRepo);
     }
 
     /// gh's answer for raymond-james-onboarding's `main`: #1291, merged

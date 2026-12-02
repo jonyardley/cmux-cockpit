@@ -360,12 +360,16 @@ impl Operation for StateSet {
 /// `git` and `gh` there off the frame thread, as scripts/pr-poll.ts does
 /// (pr_poll::git_args, pr_poll::gh_args), reads them with
 /// pr_poll::answer, and sends the result back as `Event::PrPolled`.
+/// With `url`, it runs `gh pr view` for that PR instead (pr_poll::view_args,
+/// pr_poll::answer_url), and `directory` holds the workspace id it is for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PrAsk {
     pub directory: String,
     /// When it was asked, in epoch seconds: the answer carries it back.
     pub asked: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 impl Operation for PrAsk {
@@ -650,6 +654,7 @@ impl Model {
         due.into_iter()
             .map(|directory| {
                 let ask = PrAsk {
+                    url: self.session.pr_poll.url_for(&directory),
                     directory,
                     asked: now,
                 };
@@ -831,6 +836,7 @@ impl App for Cockpit {
             Event::State(saved) => {
                 let s = &mut model.session;
                 s.pr_poll.file_read(&saved.prs, model.data.as_ref());
+                s.pr_poll.origins_read(&saved.pr_origins);
                 s.reseed(*saved);
                 model.running_saves.file_read();
                 model.quiet_saves.file_read();

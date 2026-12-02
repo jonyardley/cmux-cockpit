@@ -20,6 +20,7 @@ import {
   movedTag,
   nextPoll,
   type OwnLookups,
+  originRepos,
   ownPrsFrom,
   parseWindowIds,
   parseWorkspaces,
@@ -424,6 +425,45 @@ describe("findOwnPrs", () => {
       ownPrs: () => ({}),
     };
     assert.deepEqual(findOwnPrs([ws("1", "/a"), ws("2", "/b")], previous, look), { [url(8)]: b(8) });
+  });
+
+  // A chat in a folder outside its repo, working there by `cd`.
+  const costa = (n: number) => `https://github.com/o/costa/pull/${n}`;
+  const origin = (n: number, workspace: string, epoch: number) => ({
+    url: costa(n),
+    number: n,
+    workspace,
+    session: "s",
+    epoch,
+  });
+
+  it("names each repo an open workspace's chat opened a PR in, with its newest chat's folder", () => {
+    const origins = {
+      [costa(1)]: origin(1, "1", 5),
+      [costa(2)]: origin(2, "2", 9),
+      [url(3)]: { ...origin(3, "gone", 9), url: url(3) },
+    };
+    assert.deepEqual(originRepos(origins, [ws("1", "/bench"), ws("2", "/notes")]), [
+      { name: "o/costa", directory: "/notes" },
+    ]);
+  });
+
+  it("asks a named repo by name and keeps its entries only while that lookup fails", () => {
+    const asked: (string | undefined)[] = [];
+    const mine = (n: number) => own(n, { url: costa(n), repo: "/bench" });
+    const named = [{ name: "o/costa", directory: "/bench" }];
+    const look: OwnLookups = {
+      repoOf: () => null,
+      ownPrs: (_d, _repo, name) => {
+        asked.push(name);
+        return { [costa(4)]: mine(4) };
+      },
+    };
+    const previous = { [costa(1)]: mine(1) };
+    assert.deepEqual(findOwnPrs([ws("1", "/bench")], previous, look, named), { [costa(4)]: mine(4) });
+    assert.deepEqual(asked, ["o/costa"]);
+    const failing: OwnLookups = { repoOf: () => null, ownPrs: () => undefined };
+    assert.deepEqual(findOwnPrs([ws("1", "/bench")], previous, failing, named), previous);
   });
 });
 

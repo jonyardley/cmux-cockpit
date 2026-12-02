@@ -707,6 +707,34 @@ where
         .collect())
 }
 
+/// Which chat opened a PR, as scripts/hooks/report-pr.ts saves it. A row
+/// missing a field is dropped as the map is read (lenient::map).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct SavedPrOrigin {
+    pub url: String,
+    pub number: f64,
+    pub workspace: String,
+    pub epoch: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
+}
+
+// Only a GitHub pull request page, as isPrUrl in scripts/state-config.ts,
+// since the URL goes to gh as an argument.
+static PR_URL: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$").ok()
+});
+
+impl SavedPrOrigin {
+    /// Whether the row can be asked by: a PR link, a workspace and a time.
+    pub fn fits(&self) -> bool {
+        let url = PR_URL.as_ref().is_some_and(|r| r.is_match(&self.url));
+        url && self.url.len() <= 512 && !self.workspace.is_empty() && self.epoch.is_finite()
+    }
+}
+
 /// Why an agent stopped to ask, as the notification hook saves it.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct SavedAsk {
@@ -924,7 +952,7 @@ pub struct SavedState {
     #[serde(deserialize_with = "crate::lenient::map")]
     pub published: BTreeMap<String, Value>,
     #[serde(deserialize_with = "crate::lenient::map")]
-    pub pr_origins: BTreeMap<String, Value>,
+    pub pr_origins: BTreeMap<String, SavedPrOrigin>,
     #[serde(deserialize_with = "crate::lenient::map")]
     pub asking: BTreeMap<String, SavedAsk>,
     #[serde(deserialize_with = "crate::lenient::map")]
