@@ -1702,22 +1702,15 @@ fn a_drop_just_under_the_last_lane_still_ends_it_with_the_section_below() {
 }
 
 #[test]
-fn a_narrow_pane_keeps_the_loops_name_project_figures_and_whole_answer_line() {
+fn a_narrow_pane_keeps_the_loops_name_project_figures_and_answer_on_one_row() {
     let mut pane = pane_for("ostinato");
     let mut term = terminal(24);
     let screen = draw(&mut pane, &mut term);
     assert!(screen.contains("■ LOOPS"), "{screen}");
     assert!(screen.contains("● app-two"), "{screen}");
     assert!(screen.contains("$41.80"), "{screen}");
-    let answer: Vec<&str> = screen
-        .lines()
-        .skip_while(|l| !l.contains("osti answer"))
-        .take(2)
-        .flat_map(str::split_whitespace)
-        .collect();
-    assert_eq!(
-        answer,
-        ["osti", "answer", "--issue", "39"],
-        "the answer line wraps, never cut:\n{screen}"
+    assert!(
+        screen.lines().any(|l| l.trim() == "osti answer --issue 39"),
+        "the answer line stays whole on one row, to copy as one command:\n{screen}"
     );
 }

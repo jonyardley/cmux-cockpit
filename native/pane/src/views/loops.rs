@@ -157,12 +157,27 @@ fn park_lines(park: &LoopPark, room: usize) -> Vec<Line<'static>> {
         out.push(body(vec![Span::styled(fit(NOT_TOLD, room), ask)]));
     }
     if let Some(copy) = &park.copy {
-        let words = copy.split_whitespace().count();
-        for line in wrap(copy, room, words) {
-            out.push(body(vec![Span::styled(line, theme::ink(Token::BlueText))]));
-        }
+        out.push(answer_line(copy, room));
     }
     out
+}
+
+/// The answer stays on one row, so a copy from the terminal pastes as one
+/// command: it gives up the body's indent before it is cut.
+fn answer_line(copy: &str, room: usize) -> Line<'static> {
+    let inner = BODY_LEAD + room;
+    let lead = if width(copy) <= room {
+        BODY_LEAD
+    } else {
+        inner.saturating_sub(width(copy))
+    };
+    let text = fit(copy, inner.saturating_sub(lead));
+    let left = vec![
+        Span::raw(" ".repeat(lead)),
+        Span::styled(text, theme::ink(Token::BlueText)),
+    ];
+    let used = spans_width(&left);
+    spread(left, Vec::new(), used, Edge::Plain)
 }
 
 /// A line under a loop's title, after the body's indent.
