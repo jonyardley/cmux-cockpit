@@ -13,10 +13,12 @@ private enum LoopLook {
 
 struct LoopsSection: View {
     let loops: [LoopRow]
+    var inLane = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.cardGap) {
             LoopsHeader(count: loops.count, colors: LoopText.pill(loops))
+                .padding(.top, inLane ? -Metrics.cardGap : 0)
             ForEach(loops, id: \.key) { LoopCard(row: $0) }
         }
     }
@@ -73,7 +75,7 @@ private struct LoopCard: View {
                 }
             }
             GaugeGrid(gauges: [row.time, row.spend].compactMap { $0 })
-            ForEach(row.parks, id: \.self) { park in
+            ForEach(row.parks, id: \.key) { park in
                 ParkView(park: park, face: row.card.questionFace)
             }
             if !row.card.error.isEmpty {
@@ -115,6 +117,7 @@ private struct IssueRow: View {
 private struct ParkView: View {
     let park: LoopPark
     let face: Token
+    @State private var copies = 0
     @State private var copied = false
 
     var body: some View {
@@ -151,6 +154,7 @@ private struct ParkView: View {
             Spacer(minLength: Metrics.minGap)
             Button {
                 copied = SidebarCore.copy(line)
+                copies += 1
             } label: {
                 Text(copied ? Words.copied : Words.copy)
                     .font(.system(size: Metrics.Font.meta, weight: .medium))
@@ -164,10 +168,14 @@ private struct ParkView: View {
         .padding(.horizontal, LoopLook.wellPadH)
         .padding(.vertical, LoopLook.wellPadV)
         .background(Color(Token.chipFace), in: .rect(cornerRadius: Metrics.Radius.chip))
-        .task(id: copied) {
+        .task(id: copies) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(2))
             copied = false
         }
     }
+}
+
+extension LoopPark {
+    fileprivate var key: String { item + "\n" + question }
 }

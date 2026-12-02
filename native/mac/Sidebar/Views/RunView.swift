@@ -108,8 +108,6 @@ struct RunSection: View {
     }
 }
 
-/// A run's gauges, each its label, a bar where there is a cap, and its
-/// words; the Loops section draws its loop's the same way.
 struct GaugeGrid: View {
     let gauges: [Gauge]
 
