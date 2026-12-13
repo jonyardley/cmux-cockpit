@@ -146,13 +146,13 @@ Work on a branch and open a PR, as a draft first. `npm run hooks` once per
 clone installs the git hooks, including the pre-commit check.
 
 Review, models, effort, lane size and the pre-review gate follow
-~/.claude/CLAUDE.md, "Subagents, review and lane size" and "Speed and
-reliability"; this file keeps only the local detail:
+~/.claude/CLAUDE.md, "Agents and review" and "Speed and reliability";
+this file keeps only the local detail:
 
 - Pre-review command: `npm run pre-review` (`npm run check`). Review
   starts only once it passes.
-- Reviewer: `/code-review medium`, run by the builder; a fresh Fix agent
-  fixes or answers each finding.
+- Reviewer: `/code-review medium`, run by the builder, who fixes or
+  answers each finding itself.
 - Sensitive surfaces (these also get the second reviewer):
   `.claude/settings.json`, `scripts/hooks/`, `scripts/pr-body.ts`,
   `.github/workflows/`, and the config the Never list protects
