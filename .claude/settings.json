@@ -32,5 +32,10 @@
         ]
       }
     ]
-  }
+  },
+  "allowedMcpServers": [
+    {
+      "serverUrl": "https://api.anthropic.com/v1/pages/mcp"
+    }
+  ]
 }
