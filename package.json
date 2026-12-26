@@ -31,10 +31,10 @@
     "agents": "cmux right-sidebar set custom agents"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
-    "@types/node": "26.6.3",
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
     "esbuild": "0.28.2",
-    "knip": "6.39.0",
-    "typescript": "7.0.2"
+    "knip": "6.58.0",
+    "typescript": "7.1.2"
   }
 }
